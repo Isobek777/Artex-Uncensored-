@@ -54,7 +54,7 @@ export default function SystemSettingsPage() {
     runtime,
     trafficRetention,
   } = state;
-  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction } = switches;
+  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled } = switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -201,6 +201,26 @@ export default function SystemSettingsPage() {
         dispatch({ type: "switchChanged", key: "noaCompaction", value: !v }); // revert on failure
         saveFailed(e as Error);
       });
+  };
+
+  const reaSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ rea_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled REA reverse-engineering MCP — start it when needed")
+          : t("Disabled REA reverse-engineering MCP — not loaded, no memory, no CPU"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "reaEnabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleRea = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "reaEnabled", value: v }); // optimistic
+    reaSave.mutate(v);
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -595,6 +615,33 @@ export default function SystemSettingsPage() {
               checked={noaCompaction}
               disabled={!loaded}
               onCheckedChange={toggleNoaCompaction}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CpuIcon className="size-4" />
+              {t("REA reverse-engineering MCP")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>REA</b> (reverse engineering: ADB, JADX, APKTool, JVM analysis) runs as a separate MCP process and is <b>off by default</b>. When off it is <b>not loaded</b> — no memory, no CPU, no heat. Turn it on only when you need it, then start the REA MCP (`rea-task mcp`) separately.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="rea-enabled" className="text-sm font-normal text-muted-foreground">
+              {reaEnabled ? t("REA · On") : t("REA · Off")}
+            </Label>
+            <Switch
+              id="rea-enabled"
+              checked={reaEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleRea}
             />
           </CardContent>
         </Card>

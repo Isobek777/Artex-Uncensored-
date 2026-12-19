@@ -311,6 +311,7 @@ type Manager struct {
 	active      string
 	trafficOn   bool // traffic capture switch (off by default; settings.traffic_capture)
 	llmRecOn    bool // LLM recording switch (off by default; settings.llm_record)
+	reaOn       bool // REA reverse-engineering MCP switch (off by default; settings.rea_enabled). When off REA is not started — no memory, no CPU.
 	// Web search switch and source (off by default; settings.web_search_*). brave-free needs braveKey; tavily needs tavilyKey;
 	// keenable works keyless or with keenableKey.
 	// webSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic.
@@ -357,6 +358,7 @@ func (m *Manager) notifyTerminal(taskID string) {
 const (
 	settingTrafficCapture      = "traffic_capture"
 	settingAgentTrafficBinding = "agent_traffic_binding"
+	settingReaOn               = "rea_enabled"
 	settingWebSearchOn         = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
 	settingBraveKey            = "brave_search_api_key"
@@ -638,6 +640,8 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.trafficOn = pg.GetBool(settingTrafficCapture, false)
 	// LLM recording switch (off by default). The recorder reads this flag on every call.
 	m.llmRecOn = pg.GetBool(settingLLMRecord, false)
+	// REA reverse-engineering MCP switch (off by default). When off REA is not started — no memory, no CPU.
+	m.reaOn = pg.GetBool(settingReaOn, false)
 	// Load persisted web-search config (default: off, ddgs).
 	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
 	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
@@ -721,6 +725,28 @@ func (m *Manager) SetLLMRecordEnabled(on bool) error {
 	}
 	m.mu.Lock()
 	m.llmRecOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// ReaEnabled reports whether the REA reverse-engineering MCP is enabled
+// (off by default; settings.rea_enabled). When off REA is not started — no
+// memory, no CPU. Read per check, so the toggle takes effect immediately.
+func (m *Manager) ReaEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.reaOn
+}
+
+// SetReaEnabled persists and applies the REA toggle. Takes effect immediately:
+// when off, REA must not be launched; when on, the operator may start it.
+// No agent rebuild needed.
+func (m *Manager) SetReaEnabled(on bool) error {
+	if err := m.pg.SetBool(settingReaOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.reaOn = on
 	m.mu.Unlock()
 	return nil
 }

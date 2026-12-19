@@ -10,6 +10,8 @@ export type SettingsSwitches = {
   injectWorker: boolean;
   /** Experimental: noa context compaction (off by default). */
   noaCompaction: boolean;
+  /** REA reverse-engineering MCP (off by default): when off REA is not started — no memory, no CPU. */
+  reaEnabled: boolean;
 };
 
 export type SettingsSwitch = keyof SettingsSwitches;
@@ -60,6 +62,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     injectPlanner: true,
     injectWorker: true,
     noaCompaction: false,
+    reaEnabled: false,
   },
   webSearch: { enabled: false, backend: "ddgs", proxy: "" },
   apiKeys: {
@@ -89,6 +92,7 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       injectPlanner: s.constraints_inject_planner !== false,
       injectWorker: s.constraints_inject_worker !== false,
       noaCompaction: !!s.noa_compaction,
+      reaEnabled: !!s.rea_enabled,
     }),
   );
   next = setSlice(

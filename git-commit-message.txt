@@ -1,0 +1,15 @@
+REA on/off switch: add rea_enabled setting (off by default) so REA MCP is not loaded — no memory, no CPU, no heat — until the operator turns it on
+
+Backend (Go/ARTEX):
+- server/manager.go: add settingReaOn="rea_enabled", reaOn field (default false), ReaEnabled()/SetReaEnabled() getter/setter, read from PG at startup
+- server/server.go: expose rea_enabled in getSettings payload and accept it in putSettings
+
+Frontend (React/TS):
+- web/src/lib/types.ts: add rea_enabled?: boolean to Settings
+- web/src/lib/mock/data.ts: rea_enabled: false in mock settings
+- web/src/app/(main)/system/settings/_state/system-settings-page.reducer.ts: reaEnabled switch (default off), applied from server settings
+- web/src/app/(main)/system/settings/page.tsx: REA toggle card (CPU icon), optimistic save with revert on failure
+
+REA is a separate MCP process (rea-task mcp). With the switch off it is simply not started; turn it on, then launch REA when needed.
+
+—docket
