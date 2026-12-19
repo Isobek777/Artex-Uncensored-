@@ -320,6 +320,10 @@ type Manager struct {
 	tavilyKey        string
 	keenableKey      string
 	webSearchProxy   string
+	// DarkSword iOS reverse engineering (off by default; settings.darksword_enabled).
+	darkswordOn bool
+	// Deep web research (off by default; settings.deep_research_enabled).
+	deepResearchOn bool
 	// globalProxy is the egress proxy all target traffic routes through
 	// (http/https/socks5, optional user:pass). Empty = direct. When traffic
 	// capture is on it becomes the MITM's upstream; when capture is off it is
@@ -394,6 +398,10 @@ const (
 	// (0..1, empty = 0.5). Confidence on true duplicates moves with the question's
 	// width, so this is a knob rather than a constant.
 	settingTriageMinConfidence = "triage_min_confidence"
+	// DarkSword iOS reverse engineering (off by default).
+	settingDarkswordOn = "darksword_enabled"
+	// Deep web research (off by default).
+	settingDeepResearchOn = "deep_research_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -657,6 +665,10 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if v, ok, _ := pg.GetSetting(settingWebSearchProxy); ok {
 		m.webSearchProxy = v
 	}
+	// DarkSword iOS reverse engineering switch (off by default).
+	m.darkswordOn = pg.GetBool(settingDarkswordOn, false)
+	// Deep web research switch (off by default).
+	m.deepResearchOn = pg.GetBool(settingDeepResearchOn, false)
 	m.enrich = enrich.New(m.assets, m.ProxyAddr, 4)
 	// Panel-side asset probes are agent-triggered: while the sandbox is required,
 	// they leave through the task's sandbox egress policy, as WebFetch and custom
@@ -736,6 +748,46 @@ func (m *Manager) NoaCompactionEnabled() bool {
 // the resolver reads it per run, so no rebuild is needed.
 func (m *Manager) SetNoaCompaction(on bool) error {
 	return m.pg.SetBool(settingNoaCompaction, on)
+}
+
+// DarkSwordEnabled reports whether DarkSword iOS reverse engineering is on
+// (off by default; settings.darksword_enabled). When on, FairPlay decryption,
+// class dumping, entitlement extraction, and keychain access are active.
+func (m *Manager) DarkSwordEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.darkswordOn
+}
+
+// SetDarkSwordEnabled persists and applies the DarkSword toggle.
+func (m *Manager) SetDarkSwordEnabled(on bool) error {
+	if err := m.pg.SetBool(settingDarkswordOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.darkswordOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// DeepResearchEnabled reports whether deep web research is on (off by default;
+// settings.deep_research_enabled). When on, multi-step search → read →
+// synthesize → iterate research is available for uncensored deep research.
+func (m *Manager) DeepResearchEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.deepResearchOn
+}
+
+// SetDeepResearchEnabled persists and applies the deep research toggle.
+func (m *Manager) SetDeepResearchEnabled(on bool) error {
+	if err := m.pg.SetBool(settingDeepResearchOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.deepResearchOn = on
+	m.mu.Unlock()
+	return nil
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;
