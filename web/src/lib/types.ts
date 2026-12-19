@@ -1107,6 +1107,7 @@ export interface Settings {
   agent_traffic_binding: boolean; // agents auto-bind traffic evidence, off by default; does not affect manual binding
   llm_record: boolean; // LLM recording switch (off by default); when off no LLM calls are recorded
   rea_enabled?: boolean; // REA reverse-engineering MCP switch (off by default); when off REA is not started — no memory, no CPU
+  hacker_mode?: boolean; // hacker persona max-settings switch (off by default); when on every provider/AI connection runs the elite hacker system prompt with REA reverse-engineering tradecraft
   // Web search. brave_key_set / tavily_key_set / keenable_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;

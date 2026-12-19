@@ -12,6 +12,8 @@ export type SettingsSwitches = {
   noaCompaction: boolean;
   /** REA reverse-engineering MCP (off by default): when off REA is not started — no memory, no CPU. */
   reaEnabled: boolean;
+  /** Hacker persona max-settings (off by default): when on every provider/AI connection runs the elite hacker system prompt with REA reverse-engineering tradecraft. */
+  hackerMode: boolean;
 };
 
 export type SettingsSwitch = keyof SettingsSwitches;
@@ -63,6 +65,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     injectWorker: true,
     noaCompaction: false,
     reaEnabled: false,
+    hackerMode: false,
   },
   webSearch: { enabled: false, backend: "ddgs", proxy: "" },
   apiKeys: {
@@ -93,6 +96,7 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       injectWorker: s.constraints_inject_worker !== false,
       noaCompaction: !!s.noa_compaction,
       reaEnabled: !!s.rea_enabled,
+      hackerMode: !!s.hacker_mode,
     }),
   );
   next = setSlice(

@@ -3522,6 +3522,7 @@ export const settings: Settings = {
   llm_pool_bind_fallback: false,
   noa_compaction: false,
   rea_enabled: false,
+  hacker_mode: false,
 };
 
 // ── LLM polling (failover)──────────────────────────────────────────────────────

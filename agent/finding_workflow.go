@@ -69,6 +69,35 @@ func trafficCaptureExplicitlyOff() bool {
 	return f != nil && !f()
 }
 
+var (
+	hackerMu   sync.RWMutex
+	hackerHook func() bool
+)
+
+// SetHackerEnabled installs (or, with nil, removes) the hook that reports
+// whether the elite hacker persona max-settings prompt is currently on. When
+// on, every provider/AI connection runs the hacker system prompt with REA
+// reverse-engineering tradecraft — ADB, JADX, APKTool, Ghidra, IDA, Rizin,
+// mitmproxy, pwntools, and more — treating every engagement as offensive
+// security at maximum intensity.
+func SetHackerEnabled(f func() bool) {
+	hackerMu.Lock()
+	hackerHook = f
+	hackerMu.Unlock()
+}
+
+// HackerEnabled returns the current hook, or nil when none is set.
+func HackerEnabled() func() bool {
+	hackerMu.RLock()
+	defer hackerMu.RUnlock()
+	return hackerHook
+}
+
+func hackerEnabled() bool {
+	f := HackerEnabled()
+	return f != nil && f()
+}
+
 const (
 	trafficCaptureOffProveGoalNote     = "\nNote: traffic capture is currently OFF on this server, so no HTTP traffic is being recorded and findings cannot be bound to captured traffic to prove HTTP goals. Recorded findings stay visible, and non-HTTP goals can still be proved with an observed tool_output fact tied to a recorded tool_result or an operator_input fact backed by a recorded operator message; enable traffic capture in System settings to make HTTP findings provable."
 	trafficCaptureOffReportFindingNote = "\nNote: traffic capture is currently OFF on this server, so no HTTP traffic is being recorded. Findings still save with textual/command evidence, but cannot prove goals via prove_goal until traffic capture is enabled in System settings and verified traffic is bound."

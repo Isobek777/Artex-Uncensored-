@@ -54,7 +54,7 @@ export default function SystemSettingsPage() {
     runtime,
     trafficRetention,
   } = state;
-  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled } = switches;
+  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode } = switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -221,6 +221,26 @@ export default function SystemSettingsPage() {
   const toggleRea = (v: boolean) => {
     dispatch({ type: "switchChanged", key: "reaEnabled", value: v }); // optimistic
     reaSave.mutate(v);
+  };
+
+  const hackerSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hacker_mode: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled hacker persona max-settings — REA reverse-engineering tradecraft active on every AI connection")
+          : t("Disabled hacker persona max-settings — standard assistant persona restored"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hackerMode", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHacker = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hackerMode", value: v }); // optimistic
+    hackerSave.mutate(v);
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -642,6 +662,33 @@ export default function SystemSettingsPage() {
               checked={reaEnabled}
               disabled={!loaded}
               onCheckedChange={toggleRea}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hacker persona max-settings")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hacker mode</b> puts every provider/AI connection into elite offensive-security tradecraft at maximum intensity — enumerate, probe, bypass, exploit, reverse, exfiltrate — using REA reverse-engineering skills (ADB, JADX, APKTool, Ghidra, IDA, Rizin, mitmproxy, pwntools, binwalk, GDB, YARA, Wakaru, and more). <b>Off by default.</b> When on, every LLM interaction reads like an operator at a terminal with root access. Use only within authorized scope.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hacker-mode" className="text-sm font-normal text-muted-foreground">
+              {hackerMode ? t("Hacker mode · On") : t("Hacker mode · Off")}
+            </Label>
+            <Switch
+              id="hacker-mode"
+              checked={hackerMode}
+              disabled={!loaded}
+              onCheckedChange={toggleHacker}
             />
           </CardContent>
         </Card>

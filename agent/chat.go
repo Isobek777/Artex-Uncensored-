@@ -102,6 +102,7 @@ func isOrchestrationChatAgent(agentKey string) bool {
 // the session working-directory notice and active noise profile guidance.
 func chatSystem(agentKey, dataDir, workDir string) string {
 	body := renderSystem(agentKey, DefaultAssistantPrompt, chatVars{DataDir: dataDir, Now: nowStr()})
+	body = hackerSystemBlock() + body
 	body += untrustedContentTail(body)
 	if isOrchestrationChatAgent(agentKey) {
 		return body

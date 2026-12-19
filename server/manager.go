@@ -312,6 +312,7 @@ type Manager struct {
 	trafficOn   bool // traffic capture switch (off by default; settings.traffic_capture)
 	llmRecOn    bool // LLM recording switch (off by default; settings.llm_record)
 	reaOn       bool // REA reverse-engineering MCP switch (off by default; settings.rea_enabled). When off REA is not started — no memory, no CPU.
+	hackerOn    bool // hacker persona max-settings switch (off by default; settings.hacker_mode). When on, all provider/AI connections run the elite hacker system prompt with REA reverse-engineering tradecraft.
 	// Web search switch and source (off by default; settings.web_search_*). brave-free needs braveKey; tavily needs tavilyKey;
 	// keenable works keyless or with keenableKey.
 	// webSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic.
@@ -359,6 +360,7 @@ const (
 	settingTrafficCapture      = "traffic_capture"
 	settingAgentTrafficBinding = "agent_traffic_binding"
 	settingReaOn               = "rea_enabled"
+	settingHackerOn            = "hacker_mode"
 	settingWebSearchOn         = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
 	settingBraveKey            = "brave_search_api_key"
@@ -642,6 +644,8 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.llmRecOn = pg.GetBool(settingLLMRecord, false)
 	// REA reverse-engineering MCP switch (off by default). When off REA is not started — no memory, no CPU.
 	m.reaOn = pg.GetBool(settingReaOn, false)
+	// Hacker persona max-settings switch (off by default). When on all provider/AI connections run the elite hacker system prompt with REA reverse-engineering tradecraft.
+	m.hackerOn = pg.GetBool(settingHackerOn, false)
 	// Load persisted web-search config (default: off, ddgs).
 	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
 	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
@@ -747,6 +751,31 @@ func (m *Manager) SetReaEnabled(on bool) error {
 	}
 	m.mu.Lock()
 	m.reaOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HackerEnabled reports whether the elite hacker persona max-settings prompt is on
+// (off by default; settings.hacker_mode). When on, all provider/AI connections run
+// the hacker system prompt with REA reverse-engineering tradecraft — ADB, JADX,
+// APKTool, Ghidra, IDA, Rizin, mitmproxy, pwntools, and more — treating every
+// provider/AI interaction as an offensive-security engagement at maximum intensity.
+func (m *Manager) HackerEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hackerOn
+}
+
+// SetHackerEnabled persists and applies the hacker-mode toggle. Takes effect
+// immediately — the next agent build reads the flag and injects the hacker
+// persona block into every system prompt. No agent rebuild needed since the
+// resolver reads it per run.
+func (m *Manager) SetHackerEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHackerOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hackerOn = on
 	m.mu.Unlock()
 	return nil
 }
