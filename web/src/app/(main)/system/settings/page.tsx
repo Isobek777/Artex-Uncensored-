@@ -54,7 +54,7 @@ export default function SystemSettingsPage() {
     runtime,
     trafficRetention,
   } = state;
-  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode, evasionEnabled, c2Enabled, credsEnabled, lateralEnabled, exfilEnabled, opsecEnabled, vulnResearchEnabled } = switches;
+  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode, evasionEnabled, c2Enabled, credsEnabled, lateralEnabled, exfilEnabled, opsecEnabled, vulnResearchEnabled, hermesSkills, hermesMemory, hermesModel, hermesScheduler, hermesSubagent, hermesGateway, hermesContext, hermesCLI } = switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -381,6 +381,166 @@ export default function SystemSettingsPage() {
   const toggleVulnResearch = (v: boolean) => {
     dispatch({ type: "switchChanged", key: "vulnResearchEnabled", value: v }); // optimistic
     vulnResearchSave.mutate(v);
+  };
+
+  const hermesSkillsSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_skills: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes self-improving skills — autonomous skill creation + improvement active")
+          : t("Disabled Hermes self-improving skills"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesSkills", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesSkills = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesSkills", value: v }); // optimistic
+    hermesSkillsSave.mutate(v);
+  };
+
+  const hermesMemorySave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_memory: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes FTS5 session memory — cross-session recall active")
+          : t("Disabled Hermes FTS5 session memory"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesMemory", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesMemory = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesMemory", value: v }); // optimistic
+    hermesMemorySave.mutate(v);
+  };
+
+  const hermesModelSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_model: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes Honcho user model — dialectic profiling active")
+          : t("Disabled Hermes Honcho user model"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesModel", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesModel = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesModel", value: v }); // optimistic
+    hermesModelSave.mutate(v);
+  };
+
+  const hermesSchedulerSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_scheduler: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes cron scheduler — scheduled automations active")
+          : t("Disabled Hermes cron scheduler"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesScheduler", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesScheduler = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesScheduler", value: v }); // optimistic
+    hermesSchedulerSave.mutate(v);
+  };
+
+  const hermesSubagentSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_subagent: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes subagent delegation — parallel workstreams active")
+          : t("Disabled Hermes subagent delegation"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesSubagent", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesSubagent = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesSubagent", value: v }); // optimistic
+    hermesSubagentSave.mutate(v);
+  };
+
+  const hermesGatewaySave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_gateway: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes messaging gateway — Telegram/Discord/Slack active")
+          : t("Disabled Hermes messaging gateway"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesGateway", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesGateway = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesGateway", value: v }); // optimistic
+    hermesGatewaySave.mutate(v);
+  };
+
+  const hermesContextSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_context: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes context files — project context shaping active")
+          : t("Disabled Hermes context files"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesContext", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesContext = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesContext", value: v }); // optimistic
+    hermesContextSave.mutate(v);
+  };
+
+  const hermesCLISave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ hermes_cli: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled Hermes slash commands — /new, /model, /skills active")
+          : t("Disabled Hermes slash commands"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "hermesCLI", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleHermesCLI = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "hermesCLI", value: v }); // optimistic
+    hermesCLISave.mutate(v);
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -1018,6 +1178,222 @@ export default function SystemSettingsPage() {
               checked={vulnResearchEnabled}
               disabled={!loaded}
               onCheckedChange={toggleVulnResearch}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes self-improving skills")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes skills</b> lets agents autonomously create skills from experience and improve them during use — a closed learning loop where every completed task feeds back into reusable, versioned procedures. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-skills" className="text-sm font-normal text-muted-foreground">
+              {hermesSkills ? t("Hermes skills · On") : t("Hermes skills · Off")}
+            </Label>
+            <Switch
+              id="hermes-skills"
+              checked={hermesSkills}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesSkills}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes session memory")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes memory</b> stores sessions in SQLite with FTS5 full-text search and LLM-generated summaries for cross-session recall. The agent can search past sessions by topic and recover relevant findings, techniques, and lessons learned. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-memory" className="text-sm font-normal text-muted-foreground">
+              {hermesMemory ? t("Hermes memory · On") : t("Hermes memory · Off")}
+            </Label>
+            <Switch
+              id="hermes-memory"
+              checked={hermesMemory}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesMemory}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes user model (Honcho)" )}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes model</b> builds a dialectic user model across sessions — tracking risk tolerance, preferred techniques, tools, work style, OPSEC level, and communication preferences. Each session refines the model through thesis/antithesis/synthesis exchanges. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-model" className="text-sm font-normal text-muted-foreground">
+              {hermesModel ? t("Hermes model · On") : t("Hermes model · Off")}
+            </Label>
+            <Switch
+              id="hermes-model"
+              checked={hermesModel}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesModel}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes cron scheduler")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes scheduler</b> runs unattended automations on cron schedules — daily recon reports, nightly backups, weekly OpSec audits, hourly C2 beacon checks — with delivery to Telegram, Discord, Slack, email, or CLI. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-scheduler" className="text-sm font-normal text-muted-foreground">
+              {hermesScheduler ? t("Hermes scheduler · On") : t("Hermes scheduler · Off")}
+            </Label>
+            <Switch
+              id="hermes-scheduler"
+              checked={hermesScheduler}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesScheduler}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes subagent delegation")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes subagents</b> spawns isolated agents with their own provider, model, and limits for parallel workstreams. Collapse multi-step pipelines into zero-context-cost turns by delegating tasks to subagents that run independently. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-subagent" className="text-sm font-normal text-muted-foreground">
+              {hermesSubagent ? t("Hermes subagents · On") : t("Hermes subagents · Off")}
+            </Label>
+            <Switch
+              id="hermes-subagent"
+              checked={hermesSubagent}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesSubagent}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes messaging gateway")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes gateway</b> connects ARTEX to Telegram, Discord, Slack, WhatsApp, Signal, or Email from a single gateway process. Voice memo transcription and cross-platform conversation continuity included. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-gateway" className="text-sm font-normal text-muted-foreground">
+              {hermesGateway ? t("Hermes gateway · On") : t("Hermes gateway · Off")}
+            </Label>
+            <Switch
+              id="hermes-gateway"
+              checked={hermesGateway}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesGateway}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes context files")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes context</b> loads project context files (SOUL.md persona, AGENTS.md instructions, scope, constraints, preferences) and injects them into every agent system prompt — shaping all conversations with persistent project context. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-context" className="text-sm font-normal text-muted-foreground">
+              {hermesContext ? t("Hermes context · On") : t("Hermes context · Off")}
+            </Label>
+            <Switch
+              id="hermes-context"
+              checked={hermesContext}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesContext}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Hermes slash commands")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Hermes CLI</b> adds slash commands: /new, /reset, /model, /personality, /retry, /undo, /compress, /usage, /insights, /skills, /stop, /platforms, /sethome. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="hermes-cli" className="text-sm font-normal text-muted-foreground">
+              {hermesCLI ? t("Hermes CLI · On") : t("Hermes CLI · Off")}
+            </Label>
+            <Switch
+              id="hermes-cli"
+              checked={hermesCLI}
+              disabled={!loaded}
+              onCheckedChange={toggleHermesCLI}
             />
           </CardContent>
         </Card>

@@ -1115,6 +1115,14 @@ export interface Settings {
   exfil_enabled?: boolean; // exfiltration switch (off by default); when on DNS/HTTPS/stego exfil active
   opsec_enabled?: boolean; // OpSec switch (off by default); when on RedGuard + proxy chains + burn-on-compromise active
   vulnresearch_enabled?: boolean; // vulnerability research switch (off by default); when on fuzzing + exploit development active
+  hermes_skills?: boolean; // Hermes self-improving skills (off by default); autonomous skill creation + improvement from experience
+  hermes_memory?: boolean; // Hermes FTS5 session memory (off by default); cross-session recall with LLM summarization
+  hermes_model?: boolean; // Hermes Honcho user model (off by default); dialectic user profiling across sessions
+  hermes_scheduler?: boolean; // Hermes cron scheduler (off by default); scheduled automations
+  hermes_subagent?: boolean; // Hermes subagent delegation (off by default); parallel workstreams
+  hermes_gateway?: boolean; // Hermes messaging gateway (off by default); Telegram/Discord/Slack/etc
+  hermes_context?: boolean; // Hermes context files (off by default); project context shaping conversations
+  hermes_cli?: boolean; // Hermes slash commands (off by default); /new, /model, /skills, etc.
   // Web search. brave_key_set / tavily_key_set / keenable_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;

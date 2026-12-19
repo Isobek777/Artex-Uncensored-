@@ -320,6 +320,14 @@ type Manager struct {
 	exfilOn     bool // exfiltration switch (off by default; settings.exfil_enabled). When on, DNS/HTTPS/stego exfil active.
 	opsecOn     bool // OpSec switch (off by default; settings.opsec_enabled). When on, RedGuard + proxy chains + burn-on-compromise active.
 	vulnOn      bool // vulnerability research switch (off by default; settings.vulnresearch_enabled). When on, fuzzing + exploit development active.
+	hermesSkillsOn    bool // Hermes self-improving skills (off by default; settings.hermes_skills). Autonomous skill creation + improvement.
+	hermesMemoryOn    bool // Hermes FTS5 session memory (off by default; settings.hermes_memory). Cross-session recall with LLM summarization.
+	hermesModelOn     bool // Hermes Honcho user model (off by default; settings.hermes_model). Dialectic user profiling across sessions.
+	hermesSchedulerOn bool // Hermes cron scheduler (off by default; settings.hermes_scheduler). Scheduled automations.
+	hermesSubagentOn  bool // Hermes subagent delegation (off by default; settings.hermes_subagent). Parallel workstreams.
+	hermesGatewayOn   bool // Hermes messaging gateway (off by default; settings.hermes_gateway). Telegram/Discord/Slack/etc.
+	hermesContextOn   bool // Hermes context files (off by default; settings.hermes_context). Project context shaping conversations.
+	hermesCLIOn       bool // Hermes slash commands (off by default; settings.hermes_cli). /new, /model, /skills, etc.
 	// Web search switch and source (off by default; settings.web_search_*). brave-free needs braveKey; tavily needs tavilyKey;
 	// keenable works keyless or with keenableKey.
 	// webSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic.
@@ -375,6 +383,14 @@ const (
 	settingExfilOn             = "exfil_enabled"
 	settingOpsecOn             = "opsec_enabled"
 	settingVulnOn              = "vulnresearch_enabled"
+	settingHermesSkillsOn      = "hermes_skills"
+	settingHermesMemoryOn      = "hermes_memory"
+	settingHermesModelOn       = "hermes_model"
+	settingHermesSchedulerOn   = "hermes_scheduler"
+	settingHermesSubagentOn    = "hermes_subagent"
+	settingHermesGatewayOn     = "hermes_gateway"
+	settingHermesContextOn     = "hermes_context"
+	settingHermesCLIOn         = "hermes_cli"
 	settingWebSearchOn         = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
 	settingBraveKey            = "brave_search_api_key"
@@ -674,6 +690,22 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.opsecOn = pg.GetBool(settingOpsecOn, false)
 	// Vulnerability research switch (off by default). When on, fuzzing + exploit development active.
 	m.vulnOn = pg.GetBool(settingVulnOn, false)
+	// Hermes self-improving skills (off by default). Autonomous skill creation + improvement from experience.
+	m.hermesSkillsOn = pg.GetBool(settingHermesSkillsOn, false)
+	// Hermes FTS5 session memory (off by default). Cross-session recall with LLM summarization.
+	m.hermesMemoryOn = pg.GetBool(settingHermesMemoryOn, false)
+	// Hermes Honcho user model (off by default). Dialectic user profiling across sessions.
+	m.hermesModelOn = pg.GetBool(settingHermesModelOn, false)
+	// Hermes cron scheduler (off by default). Scheduled automations.
+	m.hermesSchedulerOn = pg.GetBool(settingHermesSchedulerOn, false)
+	// Hermes subagent delegation (off by default). Parallel workstreams.
+	m.hermesSubagentOn = pg.GetBool(settingHermesSubagentOn, false)
+	// Hermes messaging gateway (off by default). Telegram/Discord/Slack/etc.
+	m.hermesGatewayOn = pg.GetBool(settingHermesGatewayOn, false)
+	// Hermes context files (off by default). Project context shaping conversations.
+	m.hermesContextOn = pg.GetBool(settingHermesContextOn, false)
+	// Hermes slash commands (off by default). /new, /model, /skills, etc.
+	m.hermesCLIOn = pg.GetBool(settingHermesCLIOn, false)
 	// Load persisted web-search config (default: off, ddgs).
 	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
 	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
@@ -945,6 +977,166 @@ func (m *Manager) SetVulnEnabled(on bool) error {
 	}
 	m.mu.Lock()
 	m.vulnOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesSkillsEnabled reports whether the Hermes self-improving skill system is on
+// (off by default; settings.hermes_skills). When on, agents autonomously create
+// skills from experience and improve them during use — the closed learning loop.
+func (m *Manager) HermesSkillsEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesSkillsOn
+}
+
+// SetHermesSkillsEnabled persists and applies the Hermes skills toggle.
+func (m *Manager) SetHermesSkillsEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesSkillsOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesSkillsOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesMemoryEnabled reports whether the Hermes FTS5 session memory is on
+// (off by default; settings.hermes_memory). When on, cross-session recall with
+// LLM summarization is active.
+func (m *Manager) HermesMemoryEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesMemoryOn
+}
+
+// SetHermesMemoryEnabled persists and applies the Hermes memory toggle.
+func (m *Manager) SetHermesMemoryEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesMemoryOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesMemoryOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesModelEnabled reports whether the Hermes Honcho user model is on
+// (off by default; settings.hermes_model). When on, dialectic user profiling
+// across sessions is active.
+func (m *Manager) HermesModelEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesModelOn
+}
+
+// SetHermesModelEnabled persists and applies the Hermes user model toggle.
+func (m *Manager) SetHermesModelEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesModelOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesModelOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesSchedulerEnabled reports whether the Hermes cron scheduler is on
+// (off by default; settings.hermes_scheduler). When on, scheduled automations
+// run unattended.
+func (m *Manager) HermesSchedulerEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesSchedulerOn
+}
+
+// SetHermesSchedulerEnabled persists and applies the Hermes scheduler toggle.
+func (m *Manager) SetHermesSchedulerEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesSchedulerOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesSchedulerOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesSubagentEnabled reports whether the Hermes subagent delegation is on
+// (off by default; settings.hermes_subagent). When on, parallel workstreams are
+// available for multi-agent task distribution.
+func (m *Manager) HermesSubagentEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesSubagentOn
+}
+
+// SetHermesSubagentEnabled persists and applies the Hermes subagent toggle.
+func (m *Manager) SetHermesSubagentEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesSubagentOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesSubagentOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesGatewayEnabled reports whether the Hermes messaging gateway is on
+// (off by default; settings.hermes_gateway). When on, Telegram/Discord/Slack/etc
+// messaging is available.
+func (m *Manager) HermesGatewayEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesGatewayOn
+}
+
+// SetHermesGatewayEnabled persists and applies the Hermes gateway toggle.
+func (m *Manager) SetHermesGatewayEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesGatewayOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesGatewayOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesContextEnabled reports whether the Hermes context files are on
+// (off by default; settings.hermes_context). When on, project context shapes
+// every agent conversation.
+func (m *Manager) HermesContextEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesContextOn
+}
+
+// SetHermesContextEnabled persists and applies the Hermes context toggle.
+func (m *Manager) SetHermesContextEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesContextOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesContextOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// HermesCLIEnabled reports whether the Hermes slash commands are on
+// (off by default; settings.hermes_cli). When on, /new, /model, /skills, etc.
+// are available.
+func (m *Manager) HermesCLIEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hermesCLIOn
+}
+
+// SetHermesCLIEnabled persists and applies the Hermes CLI toggle.
+func (m *Manager) SetHermesCLIEnabled(on bool) error {
+	if err := m.pg.SetBool(settingHermesCLIOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.hermesCLIOn = on
 	m.mu.Unlock()
 	return nil
 }

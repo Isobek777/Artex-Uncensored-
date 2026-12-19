@@ -3530,6 +3530,14 @@ export const settings: Settings = {
   exfil_enabled: false,
   opsec_enabled: false,
   vulnresearch_enabled: false,
+  hermes_skills: false,
+  hermes_memory: false,
+  hermes_model: false,
+  hermes_scheduler: false,
+  hermes_subagent: false,
+  hermes_gateway: false,
+  hermes_context: false,
+  hermes_cli: false,
 };
 
 // ── LLM polling (failover)──────────────────────────────────────────────────────

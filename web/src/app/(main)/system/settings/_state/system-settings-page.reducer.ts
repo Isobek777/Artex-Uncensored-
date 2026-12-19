@@ -28,6 +28,22 @@ export type SettingsSwitches = {
   opsecEnabled: boolean;
   /** Vulnerability research (off by default): when on fuzzing + exploit development active. */
   vulnResearchEnabled: boolean;
+  /** Hermes self-improving skills (off by default): autonomous skill creation + improvement from experience. */
+  hermesSkills: boolean;
+  /** Hermes FTS5 session memory (off by default): cross-session recall with LLM summarization. */
+  hermesMemory: boolean;
+  /** Hermes Honcho user model (off by default): dialectic user profiling across sessions. */
+  hermesModel: boolean;
+  /** Hermes cron scheduler (off by default): scheduled automations. */
+  hermesScheduler: boolean;
+  /** Hermes subagent delegation (off by default): parallel workstreams. */
+  hermesSubagent: boolean;
+  /** Hermes messaging gateway (off by default): Telegram/Discord/Slack/etc. */
+  hermesGateway: boolean;
+  /** Hermes context files (off by default): project context shaping conversations. */
+  hermesContext: boolean;
+  /** Hermes slash commands (off by default): /new, /model, /skills, etc. */
+  hermesCLI: boolean;
 };
 
 export type SettingsSwitch = keyof SettingsSwitches;
@@ -87,6 +103,14 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     exfilEnabled: false,
     opsecEnabled: false,
     vulnResearchEnabled: false,
+    hermesSkills: false,
+    hermesMemory: false,
+    hermesModel: false,
+    hermesScheduler: false,
+    hermesSubagent: false,
+    hermesGateway: false,
+    hermesContext: false,
+    hermesCLI: false,
   },
   webSearch: { enabled: false, backend: "ddgs", proxy: "" },
   apiKeys: {
@@ -125,6 +149,14 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       exfilEnabled: !!s.exfil_enabled,
       opsecEnabled: !!s.opsec_enabled,
       vulnResearchEnabled: !!s.vulnresearch_enabled,
+      hermesSkills: !!s.hermes_skills,
+      hermesMemory: !!s.hermes_memory,
+      hermesModel: !!s.hermes_model,
+      hermesScheduler: !!s.hermes_scheduler,
+      hermesSubagent: !!s.hermes_subagent,
+      hermesGateway: !!s.hermes_gateway,
+      hermesContext: !!s.hermes_context,
+      hermesCLI: !!s.hermes_cli,
     }),
   );
   next = setSlice(
