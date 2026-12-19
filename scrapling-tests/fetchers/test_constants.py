@@ -1,0 +1,16 @@
+from scrapling.engines.constants import STEALTH_ARGS, HARMFUL_ARGS, DEFAULT_ARGS
+
+
+class TestConstants:
+    """Test constant values"""
+
+    def test_harmful_default_args(self):
+        """Test harmful default arguments"""
+        assert "--enable-automation" in HARMFUL_ARGS
+        assert "--disable-popup-blocking" in HARMFUL_ARGS
+
+    def test_flags(self):
+        """Test default stealth flags"""
+        assert "--no-pings" in DEFAULT_ARGS
+        # assert "--incognito" in STEALTH_ARGS
+        assert "--disable-blink-features=AutomationControlled" in STEALTH_ARGS
