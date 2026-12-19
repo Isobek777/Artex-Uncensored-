@@ -54,7 +54,7 @@ export default function SystemSettingsPage() {
     runtime,
     trafficRetention,
   } = state;
-  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode } = switches;
+  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode, evasionEnabled, c2Enabled, credsEnabled, lateralEnabled, exfilEnabled, opsecEnabled, vulnResearchEnabled } = switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -241,6 +241,146 @@ export default function SystemSettingsPage() {
   const toggleHacker = (v: boolean) => {
     dispatch({ type: "switchChanged", key: "hackerMode", value: v }); // optimistic
     hackerSave.mutate(v);
+  };
+
+  const evasionSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ evasion_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled evasion core — AMSI/ETW blinded, indirect syscalls active")
+          : t("Disabled evasion core — standard telemetry restored"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "evasionEnabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleEvasion = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "evasionEnabled", value: v }); // optimistic
+    evasionSave.mutate(v);
+  };
+
+  const c2Save = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ c2_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled C2 client — Sliver/Mythic beacon connection active")
+          : t("Disabled C2 client — beacon connection closed"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "c2Enabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleC2 = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "c2Enabled", value: v }); // optimistic
+    c2Save.mutate(v);
+  };
+
+  const credsSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ credentials_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled credential access — hash/ticket extraction active")
+          : t("Disabled credential access"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "credsEnabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleCreds = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "credsEnabled", value: v }); // optimistic
+    credsSave.mutate(v);
+  };
+
+  const lateralSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ lateral_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled lateral movement — BloodHound + LOLBin active")
+          : t("Disabled lateral movement"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lateralEnabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLateral = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lateralEnabled", value: v }); // optimistic
+    lateralSave.mutate(v);
+  };
+
+  const exfilSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ exfil_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled exfiltration — DNS/HTTPS/stego channels active")
+          : t("Disabled exfiltration"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "exfilEnabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleExfil = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "exfilEnabled", value: v }); // optimistic
+    exfilSave.mutate(v);
+  };
+
+  const opsecSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ opsec_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled OpSec — RedGuard + proxy chains + burn-on-compromise active")
+          : t("Disabled OpSec"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "opsecEnabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleOpsec = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "opsecEnabled", value: v }); // optimistic
+    opsecSave.mutate(v);
+  };
+
+  const vulnResearchSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ vulnresearch_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(
+        v
+          ? t("Enabled vulnerability research — fuzzing + exploit development active")
+          : t("Disabled vulnerability research"),
+      );
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "vulnResearchEnabled", value: !v }); // revert on failure
+      saveFailed(e as Error);
+    },
+  });
+  const toggleVulnResearch = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "vulnResearchEnabled", value: v }); // optimistic
+    vulnResearchSave.mutate(v);
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -689,6 +829,195 @@ export default function SystemSettingsPage() {
               checked={hackerMode}
               disabled={!loaded}
               onCheckedChange={toggleHacker}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Evasion core")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Evasion</b> blinds AMSI/ETW telemetry and uses indirect syscalls to bypass EDR user-mode hooks. When on, AmsiScanBuffer and EtwEventWrite are patched, and system calls execute via isolated shellcode stubs — invisible to user-mode EDR. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="evasion-enabled" className="text-sm font-normal text-muted-foreground">
+              {evasionEnabled ? t("Evasion · On") : t("Evasion · Off")}
+            </Label>
+            <Switch
+              id="evasion-enabled"
+              checked={evasionEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleEvasion}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("C2 client (Sliver/Mythic)" )}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>C2</b> connects to Sliver/Mythic/Brutal C4 teamserver with malleable profiles, domain redirectors, and anti-scanning protection. Beacon traffic mimics legitimate protocols to avoid network fingerprinting. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="c2-enabled" className="text-sm font-normal text-muted-foreground">
+              {c2Enabled ? t("C2 · On") : t("C2 · Off")}
+            </Label>
+            <Switch
+              id="c2-enabled"
+              checked={c2Enabled}
+              disabled={!loaded}
+              onCheckedChange={toggleC2}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Credential access")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Credentials</b> extracts password hashes, Kerberos tickets, and plaintext from memory (Mimikatz/Rubeus/Impacket style) with built-in AMSI/ETW bypass. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="creds-enabled" className="text-sm font-normal text-muted-foreground">
+              {credsEnabled ? t("Credentials · On") : t("Credentials · Off")}
+            </Label>
+            <Switch
+              id="creds-enabled"
+              checked={credsEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleCreds}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Lateral movement (BloodHound)" )}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Lateral movement</b> maps Active Directory trust relationships via BloodHound and moves through WMI/DCOM/SMB using LOLBin techniques. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lateral-enabled" className="text-sm font-normal text-muted-foreground">
+              {lateralEnabled ? t("Lateral · On") : t("Lateral · Off")}
+            </Label>
+            <Switch
+              id="lateral-enabled"
+              checked={lateralEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleLateral}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Exfiltration")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Exfiltration</b> covertly extracts data via DNS tunneling, HTTPS tunneling, and PNG steganography with AES-256-GCM encryption. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="exfil-enabled" className="text-sm font-normal text-muted-foreground">
+              {exfilEnabled ? t("Exfil · On") : t("Exfil · Off")}
+            </Label>
+            <Switch
+              id="exfil-enabled"
+              checked={exfilEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleExfil}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("OpSec (RedGuard)" )}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>OpSec</b> filters C2 traffic with RedGuard, rotates proxy chains, generates burn-on-compromise domains, and hides operator infrastructure from EDR/scanners. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="opsec-enabled" className="text-sm font-normal text-muted-foreground">
+              {opsecEnabled ? t("OpSec · On") : t("OpSec · Off")}
+            </Label>
+            <Switch
+              id="opsec-enabled"
+              checked={opsecEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleOpsec}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Vulnerability research")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "<b>Vuln research</b> fuzzes targets for crashes, performs crash triage, and develops exploits (buffer overflow, format string, ROP, shellcode). Black hat methodology for finding and weaponizing 0-day vulnerabilities. <b>Off by default.</b>",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="vulnresearch-enabled" className="text-sm font-normal text-muted-foreground">
+              {vulnResearchEnabled ? t("Vuln research · On") : t("Vuln research · Off")}
+            </Label>
+            <Switch
+              id="vulnresearch-enabled"
+              checked={vulnResearchEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleVulnResearch}
             />
           </CardContent>
         </Card>

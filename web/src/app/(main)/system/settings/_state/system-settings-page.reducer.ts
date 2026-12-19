@@ -14,6 +14,20 @@ export type SettingsSwitches = {
   reaEnabled: boolean;
   /** Hacker persona max-settings (off by default): when on every provider/AI connection runs the elite hacker system prompt with REA reverse-engineering tradecraft. */
   hackerMode: boolean;
+  /** Evasion core (off by default): when on AMSI/ETW patching + indirect syscalls active. */
+  evasionEnabled: boolean;
+  /** C2 client (off by default): when on Sliver/Mythic beacon connection active. */
+  c2Enabled: boolean;
+  /** Credential access (off by default): when on hash/ticket extraction active. */
+  credsEnabled: boolean;
+  /** Lateral movement (off by default): when on BloodHound + LOLBin active. */
+  lateralEnabled: boolean;
+  /** Exfiltration (off by default): when on DNS/HTTPS/stego exfil active. */
+  exfilEnabled: boolean;
+  /** OpSec (off by default): when on RedGuard + proxy chains + burn-on-compromise active. */
+  opsecEnabled: boolean;
+  /** Vulnerability research (off by default): when on fuzzing + exploit development active. */
+  vulnResearchEnabled: boolean;
 };
 
 export type SettingsSwitch = keyof SettingsSwitches;
@@ -66,6 +80,13 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     noaCompaction: false,
     reaEnabled: false,
     hackerMode: false,
+    evasionEnabled: false,
+    c2Enabled: false,
+    credsEnabled: false,
+    lateralEnabled: false,
+    exfilEnabled: false,
+    opsecEnabled: false,
+    vulnResearchEnabled: false,
   },
   webSearch: { enabled: false, backend: "ddgs", proxy: "" },
   apiKeys: {
@@ -97,6 +118,13 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       noaCompaction: !!s.noa_compaction,
       reaEnabled: !!s.rea_enabled,
       hackerMode: !!s.hacker_mode,
+      evasionEnabled: !!s.evasion_enabled,
+      c2Enabled: !!s.c2_enabled,
+      credsEnabled: !!s.credentials_enabled,
+      lateralEnabled: !!s.lateral_enabled,
+      exfilEnabled: !!s.exfil_enabled,
+      opsecEnabled: !!s.opsec_enabled,
+      vulnResearchEnabled: !!s.vulnresearch_enabled,
     }),
   );
   next = setSlice(

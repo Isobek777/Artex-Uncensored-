@@ -1108,6 +1108,13 @@ export interface Settings {
   llm_record: boolean; // LLM recording switch (off by default); when off no LLM calls are recorded
   rea_enabled?: boolean; // REA reverse-engineering MCP switch (off by default); when off REA is not started — no memory, no CPU
   hacker_mode?: boolean; // hacker persona max-settings switch (off by default); when on every provider/AI connection runs the elite hacker system prompt with REA reverse-engineering tradecraft
+  evasion_enabled?: boolean; // evasion core switch (off by default); when on AMSI/ETW patching + indirect syscalls active
+  c2_enabled?: boolean; // C2 client switch (off by default); when on Sliver/Mythic beacon connection active
+  credentials_enabled?: boolean; // credential access switch (off by default); when on hash/ticket extraction active
+  lateral_enabled?: boolean; // lateral movement switch (off by default); when on BloodHound + LOLBin active
+  exfil_enabled?: boolean; // exfiltration switch (off by default); when on DNS/HTTPS/stego exfil active
+  opsec_enabled?: boolean; // OpSec switch (off by default); when on RedGuard + proxy chains + burn-on-compromise active
+  vulnresearch_enabled?: boolean; // vulnerability research switch (off by default); when on fuzzing + exploit development active
   // Web search. brave_key_set / tavily_key_set / keenable_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;

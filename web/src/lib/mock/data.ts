@@ -3523,6 +3523,13 @@ export const settings: Settings = {
   noa_compaction: false,
   rea_enabled: false,
   hacker_mode: false,
+  evasion_enabled: false,
+  c2_enabled: false,
+  credentials_enabled: false,
+  lateral_enabled: false,
+  exfil_enabled: false,
+  opsec_enabled: false,
+  vulnresearch_enabled: false,
 };
 
 // ── LLM polling (failover)──────────────────────────────────────────────────────

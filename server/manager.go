@@ -313,6 +313,13 @@ type Manager struct {
 	llmRecOn    bool // LLM recording switch (off by default; settings.llm_record)
 	reaOn       bool // REA reverse-engineering MCP switch (off by default; settings.rea_enabled). When off REA is not started — no memory, no CPU.
 	hackerOn    bool // hacker persona max-settings switch (off by default; settings.hacker_mode). When on, all provider/AI connections run the elite hacker system prompt with REA reverse-engineering tradecraft.
+	evasionOn   bool // evasion core switch (off by default; settings.evasion_enabled). When on, AMSI/ETW patching + indirect syscalls active.
+	c2On        bool // C2 client switch (off by default; settings.c2_enabled). When on, Sliver/Mythic beacon connection active.
+	credsOn     bool // credential access switch (off by default; settings.credentials_enabled). When on, hash/ticket extraction active.
+	lateralOn   bool // lateral movement switch (off by default; settings.lateral_enabled). When on, BloodHound + LOLBin active.
+	exfilOn     bool // exfiltration switch (off by default; settings.exfil_enabled). When on, DNS/HTTPS/stego exfil active.
+	opsecOn     bool // OpSec switch (off by default; settings.opsec_enabled). When on, RedGuard + proxy chains + burn-on-compromise active.
+	vulnOn      bool // vulnerability research switch (off by default; settings.vulnresearch_enabled). When on, fuzzing + exploit development active.
 	// Web search switch and source (off by default; settings.web_search_*). brave-free needs braveKey; tavily needs tavilyKey;
 	// keenable works keyless or with keenableKey.
 	// webSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic.
@@ -361,6 +368,13 @@ const (
 	settingAgentTrafficBinding = "agent_traffic_binding"
 	settingReaOn               = "rea_enabled"
 	settingHackerOn            = "hacker_mode"
+	settingEvasionOn           = "evasion_enabled"
+	settingC2On                = "c2_enabled"
+	settingCredsOn             = "credentials_enabled"
+	settingLateralOn           = "lateral_enabled"
+	settingExfilOn             = "exfil_enabled"
+	settingOpsecOn             = "opsec_enabled"
+	settingVulnOn              = "vulnresearch_enabled"
 	settingWebSearchOn         = "web_search_enabled"
 	settingWebSearchBackend    = "web_search_backend"
 	settingBraveKey            = "brave_search_api_key"
@@ -646,6 +660,20 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.reaOn = pg.GetBool(settingReaOn, false)
 	// Hacker persona max-settings switch (off by default). When on all provider/AI connections run the elite hacker system prompt with REA reverse-engineering tradecraft.
 	m.hackerOn = pg.GetBool(settingHackerOn, false)
+	// Evasion core switch (off by default). When on, AMSI/ETW patching + indirect syscalls active.
+	m.evasionOn = pg.GetBool(settingEvasionOn, false)
+	// C2 client switch (off by default). When on, Sliver/Mythic beacon connection active.
+	m.c2On = pg.GetBool(settingC2On, false)
+	// Credential access switch (off by default). When on, hash/ticket extraction active.
+	m.credsOn = pg.GetBool(settingCredsOn, false)
+	// Lateral movement switch (off by default). When on, BloodHound + LOLBin active.
+	m.lateralOn = pg.GetBool(settingLateralOn, false)
+	// Exfiltration switch (off by default). When on, DNS/HTTPS/stego exfil active.
+	m.exfilOn = pg.GetBool(settingExfilOn, false)
+	// OpSec switch (off by default). When on, RedGuard + proxy chains + burn-on-compromise active.
+	m.opsecOn = pg.GetBool(settingOpsecOn, false)
+	// Vulnerability research switch (off by default). When on, fuzzing + exploit development active.
+	m.vulnOn = pg.GetBool(settingVulnOn, false)
 	// Load persisted web-search config (default: off, ddgs).
 	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
 	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
@@ -776,6 +804,147 @@ func (m *Manager) SetHackerEnabled(on bool) error {
 	}
 	m.mu.Lock()
 	m.hackerOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// EvasionEnabled reports whether the evasion core is on (off by default;
+// settings.evasion_enabled). When on, AMSI/ETW patching + indirect syscalls
+// are active for the current process.
+func (m *Manager) EvasionEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.evasionOn
+}
+
+// SetEvasionEnabled persists and applies the evasion toggle. Takes effect
+// immediately for the current process.
+func (m *Manager) SetEvasionEnabled(on bool) error {
+	if err := m.pg.SetBool(settingEvasionOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.evasionOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// C2Enabled reports whether the C2 client is on (off by default;
+// settings.c2_enabled). When on, Sliver/Mythic beacon connection is active.
+func (m *Manager) C2Enabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.c2On
+}
+
+// SetC2Enabled persists and applies the C2 toggle. Takes effect immediately.
+func (m *Manager) SetC2Enabled(on bool) error {
+	if err := m.pg.SetBool(settingC2On, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.c2On = on
+	m.mu.Unlock()
+	return nil
+}
+
+// CredsEnabled reports whether credential access is on (off by default;
+// settings.credentials_enabled). When on, hash/ticket extraction is active.
+func (m *Manager) CredsEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.credsOn
+}
+
+// SetCredsEnabled persists and applies the credential access toggle. Takes
+// effect immediately.
+func (m *Manager) SetCredsEnabled(on bool) error {
+	if err := m.pg.SetBool(settingCredsOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.credsOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LateralEnabled reports whether lateral movement is on (off by default;
+// settings.lateral_enabled). When on, BloodHound + LOLBin is active.
+func (m *Manager) LateralEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lateralOn
+}
+
+// SetLateralEnabled persists and applies the lateral movement toggle. Takes
+// effect immediately.
+func (m *Manager) SetLateralEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLateralOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lateralOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// ExfilEnabled reports whether exfiltration is on (off by default;
+// settings.exfil_enabled). When on, DNS/HTTPS/stego exfil is active.
+func (m *Manager) ExfilEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.exfilOn
+}
+
+// SetExfilEnabled persists and applies the exfiltration toggle. Takes effect
+// immediately.
+func (m *Manager) SetExfilEnabled(on bool) error {
+	if err := m.pg.SetBool(settingExfilOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.exfilOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// OpsecEnabled reports whether OpSec is on (off by default;
+// settings.opsec_enabled). When on, RedGuard + proxy chains + burn-on-
+// compromise is active.
+func (m *Manager) OpsecEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.opsecOn
+}
+
+// SetOpsecEnabled persists and applies the OpSec toggle. Takes effect
+// immediately.
+func (m *Manager) SetOpsecEnabled(on bool) error {
+	if err := m.pg.SetBool(settingOpsecOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.opsecOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// VulnEnabled reports whether vulnerability research is on (off by default;
+// settings.vulnresearch_enabled). When on, fuzzing + exploit development is active.
+func (m *Manager) VulnEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.vulnOn
+}
+
+// SetVulnEnabled persists and applies the vulnerability research toggle.
+// Takes effect immediately.
+func (m *Manager) SetVulnEnabled(on bool) error {
+	if err := m.pg.SetBool(settingVulnOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.vulnOn = on
 	m.mu.Unlock()
 	return nil
 }
