@@ -305,21 +305,21 @@ type Manager struct {
 	// taskStateMu preserves commit order between PostgreSQL lifecycle writes and
 	// their in-memory mirrors. lifecycleMu makes snapshots race-free, but without
 	// this outer write lock an older request could commit first and publish last.
-	taskStateMu sync.Mutex
-	mu          sync.RWMutex
-	tasks       map[string]*Task
-	active      string
-	trafficOn   bool // traffic capture switch (off by default; settings.traffic_capture)
-	llmRecOn    bool // LLM recording switch (off by default; settings.llm_record)
-	reaOn       bool // REA reverse-engineering MCP switch (off by default; settings.rea_enabled). When off REA is not started — no memory, no CPU.
-	hackerOn    bool // hacker persona max-settings switch (off by default; settings.hacker_mode). When on, all provider/AI connections run the elite hacker system prompt with REA reverse-engineering tradecraft.
-	evasionOn   bool // evasion core switch (off by default; settings.evasion_enabled). When on, AMSI/ETW patching + indirect syscalls active.
-	c2On        bool // C2 client switch (off by default; settings.c2_enabled). When on, Sliver/Mythic beacon connection active.
-	credsOn     bool // credential access switch (off by default; settings.credentials_enabled). When on, hash/ticket extraction active.
-	lateralOn   bool // lateral movement switch (off by default; settings.lateral_enabled). When on, BloodHound + LOLBin active.
-	exfilOn     bool // exfiltration switch (off by default; settings.exfil_enabled). When on, DNS/HTTPS/stego exfil active.
-	opsecOn     bool // OpSec switch (off by default; settings.opsec_enabled). When on, RedGuard + proxy chains + burn-on-compromise active.
-	vulnOn      bool // vulnerability research switch (off by default; settings.vulnresearch_enabled). When on, fuzzing + exploit development active.
+	taskStateMu       sync.Mutex
+	mu                sync.RWMutex
+	tasks             map[string]*Task
+	active            string
+	trafficOn         bool // traffic capture switch (off by default; settings.traffic_capture)
+	llmRecOn          bool // LLM recording switch (off by default; settings.llm_record)
+	reaOn             bool // REA reverse-engineering MCP switch (off by default; settings.rea_enabled). When off REA is not started — no memory, no CPU.
+	hackerOn          bool // hacker persona max-settings switch (off by default; settings.hacker_mode). When on, all provider/AI connections run the elite hacker system prompt with REA reverse-engineering tradecraft.
+	evasionOn         bool // evasion core switch (off by default; settings.evasion_enabled). When on, AMSI/ETW patching + indirect syscalls active.
+	c2On              bool // C2 client switch (off by default; settings.c2_enabled). When on, Sliver/Mythic beacon connection active.
+	credsOn           bool // credential access switch (off by default; settings.credentials_enabled). When on, hash/ticket extraction active.
+	lateralOn         bool // lateral movement switch (off by default; settings.lateral_enabled). When on, BloodHound + LOLBin active.
+	exfilOn           bool // exfiltration switch (off by default; settings.exfil_enabled). When on, DNS/HTTPS/stego exfil active.
+	opsecOn           bool // OpSec switch (off by default; settings.opsec_enabled). When on, RedGuard + proxy chains + burn-on-compromise active.
+	vulnOn            bool // vulnerability research switch (off by default; settings.vulnresearch_enabled). When on, fuzzing + exploit development active.
 	hermesSkillsOn    bool // Hermes self-improving skills (off by default; settings.hermes_skills). Autonomous skill creation + improvement.
 	hermesMemoryOn    bool // Hermes FTS5 session memory (off by default; settings.hermes_memory). Cross-session recall with LLM summarization.
 	hermesModelOn     bool // Hermes Honcho user model (off by default; settings.hermes_model). Dialectic user profiling across sessions.
@@ -328,6 +328,14 @@ type Manager struct {
 	hermesGatewayOn   bool // Hermes messaging gateway (off by default; settings.hermes_gateway). Telegram/Discord/Slack/etc.
 	hermesContextOn   bool // Hermes context files (off by default; settings.hermes_context). Project context shaping conversations.
 	hermesCLIOn       bool // Hermes slash commands (off by default; settings.hermes_cli). /new, /model, /skills, etc.
+	lhGraphOn         bool // LearnHarness persistent knowledge graph (off by default; settings.learnharness_graph)
+	lhLessonOn        bool // LearnHarness adaptive Measure -> Plan -> Teach -> Practice cycle (off by default; settings.learnharness_lesson)
+	lhThinkingOn      bool // LearnHarness think-out-loud reasoning capture (off by default; settings.learnharness_thinking)
+	lhFileOn          bool // LearnHarness path-based file attachments (off by default; settings.learnharness_file)
+	lhResearchOn      bool // LearnHarness background research (off by default; settings.learnharness_research)
+	lhVisualOn        bool // LearnHarness visual explanations (off by default; settings.learnharness_visual)
+	lhPluginOn        bool // LearnHarness plugin architecture (off by default; settings.learnharness_plugin)
+	lhCostOn          bool // LearnHarness live API cost meter (off by default; settings.learnharness_cost)
 	// Web search switch and source (off by default; settings.web_search_*). brave-free needs braveKey; tavily needs tavilyKey;
 	// keenable works keyless or with keenableKey.
 	// webSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic.
@@ -372,31 +380,39 @@ func (m *Manager) notifyTerminal(taskID string) {
 
 // Settings keys the UI toggles at runtime.
 const (
-	settingTrafficCapture      = "traffic_capture"
-	settingAgentTrafficBinding = "agent_traffic_binding"
-	settingReaOn               = "rea_enabled"
-	settingHackerOn            = "hacker_mode"
-	settingEvasionOn           = "evasion_enabled"
-	settingC2On                = "c2_enabled"
-	settingCredsOn             = "credentials_enabled"
-	settingLateralOn           = "lateral_enabled"
-	settingExfilOn             = "exfil_enabled"
-	settingOpsecOn             = "opsec_enabled"
-	settingVulnOn              = "vulnresearch_enabled"
-	settingHermesSkillsOn      = "hermes_skills"
-	settingHermesMemoryOn      = "hermes_memory"
-	settingHermesModelOn       = "hermes_model"
-	settingHermesSchedulerOn   = "hermes_scheduler"
-	settingHermesSubagentOn    = "hermes_subagent"
-	settingHermesGatewayOn     = "hermes_gateway"
-	settingHermesContextOn     = "hermes_context"
-	settingHermesCLIOn         = "hermes_cli"
-	settingWebSearchOn         = "web_search_enabled"
-	settingWebSearchBackend    = "web_search_backend"
-	settingBraveKey            = "brave_search_api_key"
-	settingTavilyKey           = "tavily_search_api_key"
-	settingKeenableKey         = "keenable_search_api_key"
-	settingWebSearchProxy      = "web_search_proxy"
+	settingTrafficCapture         = "traffic_capture"
+	settingAgentTrafficBinding    = "agent_traffic_binding"
+	settingReaOn                  = "rea_enabled"
+	settingHackerOn               = "hacker_mode"
+	settingEvasionOn              = "evasion_enabled"
+	settingC2On                   = "c2_enabled"
+	settingCredsOn                = "credentials_enabled"
+	settingLateralOn              = "lateral_enabled"
+	settingExfilOn                = "exfil_enabled"
+	settingOpsecOn                = "opsec_enabled"
+	settingVulnOn                 = "vulnresearch_enabled"
+	settingHermesSkillsOn         = "hermes_skills"
+	settingHermesMemoryOn         = "hermes_memory"
+	settingHermesModelOn          = "hermes_model"
+	settingHermesSchedulerOn      = "hermes_scheduler"
+	settingHermesSubagentOn       = "hermes_subagent"
+	settingHermesGatewayOn        = "hermes_gateway"
+	settingHermesContextOn        = "hermes_context"
+	settingHermesCLIOn            = "hermes_cli"
+	settingLearnHarnessGraphOn    = "learnharness_graph"
+	settingLearnHarnessLessonOn   = "learnharness_lesson"
+	settingLearnHarnessThinkingOn = "learnharness_thinking"
+	settingLearnHarnessFileOn     = "learnharness_file"
+	settingLearnHarnessResearchOn = "learnharness_research"
+	settingLearnHarnessVisualOn   = "learnharness_visual"
+	settingLearnHarnessPluginOn   = "learnharness_plugin"
+	settingLearnHarnessCostOn     = "learnharness_cost"
+	settingWebSearchOn            = "web_search_enabled"
+	settingWebSearchBackend       = "web_search_backend"
+	settingBraveKey               = "brave_search_api_key"
+	settingTavilyKey              = "tavily_search_api_key"
+	settingKeenableKey            = "keenable_search_api_key"
+	settingWebSearchProxy         = "web_search_proxy"
 	// settingGlobalProxy is the global egress proxy for all target traffic
 	// (http/https/socks5). Empty = direct. Distinct from web_search_proxy (which
 	// only routes the search backend) and the per-profile LLM proxy.
@@ -706,6 +722,15 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.hermesContextOn = pg.GetBool(settingHermesContextOn, false)
 	// Hermes slash commands (off by default). /new, /model, /skills, etc.
 	m.hermesCLIOn = pg.GetBool(settingHermesCLIOn, false)
+	// LearnHarness capabilities (off by default).
+	m.lhGraphOn = pg.GetBool(settingLearnHarnessGraphOn, false)
+	m.lhLessonOn = pg.GetBool(settingLearnHarnessLessonOn, false)
+	m.lhThinkingOn = pg.GetBool(settingLearnHarnessThinkingOn, false)
+	m.lhFileOn = pg.GetBool(settingLearnHarnessFileOn, false)
+	m.lhResearchOn = pg.GetBool(settingLearnHarnessResearchOn, false)
+	m.lhVisualOn = pg.GetBool(settingLearnHarnessVisualOn, false)
+	m.lhPluginOn = pg.GetBool(settingLearnHarnessPluginOn, false)
+	m.lhCostOn = pg.GetBool(settingLearnHarnessCostOn, false)
 	// Load persisted web-search config (default: off, ddgs).
 	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
 	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
@@ -1137,6 +1162,159 @@ func (m *Manager) SetHermesCLIEnabled(on bool) error {
 	}
 	m.mu.Lock()
 	m.hermesCLIOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessGraphEnabled reports whether the persistent knowledge graph is on
+// (off by default; settings.learnharness_graph). When on, propositions and
+// reasoning chains are retained across sessions.
+func (m *Manager) LearnHarnessGraphEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhGraphOn
+}
+
+// SetLearnHarnessGraphEnabled persists and applies the knowledge graph toggle.
+func (m *Manager) SetLearnHarnessGraphEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessGraphOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhGraphOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessLessonEnabled reports whether the adaptive lesson cycle is on
+// (off by default; settings.learnharness_lesson).
+func (m *Manager) LearnHarnessLessonEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhLessonOn
+}
+
+// SetLearnHarnessLessonEnabled persists and applies the lesson cycle toggle.
+func (m *Manager) SetLearnHarnessLessonEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessLessonOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhLessonOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessThinkingEnabled reports whether think-out-loud reasoning capture
+// is on (off by default; settings.learnharness_thinking).
+func (m *Manager) LearnHarnessThinkingEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhThinkingOn
+}
+
+// SetLearnHarnessThinkingEnabled persists and applies the reasoning capture toggle.
+func (m *Manager) SetLearnHarnessThinkingEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessThinkingOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhThinkingOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessFileEnabled reports whether path-based file attachments are on
+// (off by default; settings.learnharness_file).
+func (m *Manager) LearnHarnessFileEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhFileOn
+}
+
+// SetLearnHarnessFileEnabled persists and applies the file attachment toggle.
+func (m *Manager) SetLearnHarnessFileEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessFileOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhFileOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessResearchEnabled reports whether background research is on
+// (off by default; settings.learnharness_research).
+func (m *Manager) LearnHarnessResearchEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhResearchOn
+}
+
+// SetLearnHarnessResearchEnabled persists and applies the research toggle.
+func (m *Manager) SetLearnHarnessResearchEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessResearchOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhResearchOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessVisualEnabled reports whether visual explanations are on
+// (off by default; settings.learnharness_visual).
+func (m *Manager) LearnHarnessVisualEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhVisualOn
+}
+
+// SetLearnHarnessVisualEnabled persists and applies the visual explanations toggle.
+func (m *Manager) SetLearnHarnessVisualEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessVisualOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhVisualOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessPluginEnabled reports whether the plugin architecture is on
+// (off by default; settings.learnharness_plugin).
+func (m *Manager) LearnHarnessPluginEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhPluginOn
+}
+
+// SetLearnHarnessPluginEnabled persists and applies the plugin toggle.
+func (m *Manager) SetLearnHarnessPluginEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessPluginOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhPluginOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// LearnHarnessCostEnabled reports whether the live API cost meter is on
+// (off by default; settings.learnharness_cost).
+func (m *Manager) LearnHarnessCostEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.lhCostOn
+}
+
+// SetLearnHarnessCostEnabled persists and applies the cost meter toggle.
+func (m *Manager) SetLearnHarnessCostEnabled(on bool) error {
+	if err := m.pg.SetBool(settingLearnHarnessCostOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.lhCostOn = on
 	m.mu.Unlock()
 	return nil
 }

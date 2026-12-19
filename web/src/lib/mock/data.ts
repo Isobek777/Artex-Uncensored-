@@ -3538,6 +3538,14 @@ export const settings: Settings = {
   hermes_gateway: false,
   hermes_context: false,
   hermes_cli: false,
+  learnharness_graph: false,
+  learnharness_lesson: false,
+  learnharness_thinking: false,
+  learnharness_file: false,
+  learnharness_research: false,
+  learnharness_visual: false,
+  learnharness_plugin: false,
+  learnharness_cost: false,
 };
 
 // ── LLM polling (failover)──────────────────────────────────────────────────────

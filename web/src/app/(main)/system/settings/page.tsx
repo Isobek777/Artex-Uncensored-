@@ -54,7 +54,7 @@ export default function SystemSettingsPage() {
     runtime,
     trafficRetention,
   } = state;
-  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode, evasionEnabled, c2Enabled, credsEnabled, lateralEnabled, exfilEnabled, opsecEnabled, vulnResearchEnabled, hermesSkills, hermesMemory, hermesModel, hermesScheduler, hermesSubagent, hermesGateway, hermesContext, hermesCLI } = switches;
+  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode, evasionEnabled, c2Enabled, credsEnabled, lateralEnabled, exfilEnabled, opsecEnabled, vulnResearchEnabled, hermesSkills, hermesMemory, hermesModel, hermesScheduler, hermesSubagent, hermesGateway, hermesContext, hermesCLI, lhGraph, lhLesson, lhThinking, lhFile, lhResearch, lhVisual, lhPlugin, lhCost } = switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -541,6 +541,134 @@ export default function SystemSettingsPage() {
   const toggleHermesCLI = (v: boolean) => {
     dispatch({ type: "switchChanged", key: "hermesCLI", value: v }); // optimistic
     hermesCLISave.mutate(v);
+  };
+
+  const lhGraphSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_graph: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness knowledge graph") : t("Disabled LearnHarness knowledge graph"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhGraph", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHGraph = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhGraph", value: v });
+    lhGraphSave.mutate(v);
+  };
+
+  const lhLessonSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_lesson: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness lesson cycle") : t("Disabled LearnHarness lesson cycle"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhLesson", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHLesson = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhLesson", value: v });
+    lhLessonSave.mutate(v);
+  };
+
+  const lhThinkingSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_thinking: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness think-out-loud") : t("Disabled LearnHarness think-out-loud"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhThinking", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHThinking = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhThinking", value: v });
+    lhThinkingSave.mutate(v);
+  };
+
+  const lhFileSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_file: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness file attachments") : t("Disabled LearnHarness file attachments"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhFile", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHFile = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhFile", value: v });
+    lhFileSave.mutate(v);
+  };
+
+  const lhResearchSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_research: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness background research") : t("Disabled LearnHarness background research"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhResearch", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHResearch = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhResearch", value: v });
+    lhResearchSave.mutate(v);
+  };
+
+  const lhVisualSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_visual: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness visual explanations") : t("Disabled LearnHarness visual explanations"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhVisual", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHVisual = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhVisual", value: v });
+    lhVisualSave.mutate(v);
+  };
+
+  const lhPluginSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_plugin: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness plugin architecture") : t("Disabled LearnHarness plugin architecture"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhPlugin", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHPlugin = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhPlugin", value: v });
+    lhPluginSave.mutate(v);
+  };
+
+  const lhCostSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ learnharness_cost: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled LearnHarness cost meter") : t("Disabled LearnHarness cost meter"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "lhCost", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleLHCost = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "lhCost", value: v });
+    lhCostSave.mutate(v);
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -1394,6 +1522,222 @@ export default function SystemSettingsPage() {
               checked={hermesCLI}
               disabled={!loaded}
               onCheckedChange={toggleHermesCLI}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness knowledge graph")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Offensive security knowledge as propositions and reasoning chains — claims and premises linked to source sessions. Read the graph instead of starting from scratch.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-graph" className="text-sm font-normal text-muted-foreground">
+              {lhGraph ? t("LH graph · On") : t("LH graph · Off")}
+            </Label>
+            <Switch
+              id="lh-graph"
+              checked={lhGraph}
+              disabled={!loaded}
+              onCheckedChange={toggleLHGraph}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness lesson cycle")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Measure → Plan → Teach → Practice adaptive training for operator skill development.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-lesson" className="text-sm font-normal text-muted-foreground">
+              {lhLesson ? t("LH lesson · On") : t("LH lesson · Off")}
+            </Label>
+            <Switch
+              id="lh-lesson"
+              checked={lhLesson}
+              disabled={!loaded}
+              onCheckedChange={toggleLHLesson}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness think-out-loud")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Capture operator reasoning, uncertainties, and reactions during operations.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-thinking" className="text-sm font-normal text-muted-foreground">
+              {lhThinking ? t("LH thinking · On") : t("LH thinking · Off")}
+            </Label>
+            <Switch
+              id="lh-thinking"
+              checked={lhThinking}
+              disabled={!loaded}
+              onCheckedChange={toggleLHThinking}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness file attachments")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Attach PDFs, binaries, captures — file stays in place, agent reads by path.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-file" className="text-sm font-normal text-muted-foreground">
+              {lhFile ? t("LH files · On") : t("LH files · Off")}
+            </Label>
+            <Switch
+              id="lh-file"
+              checked={lhFile}
+              disabled={!loaded}
+              onCheckedChange={toggleLHFile}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness background research")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Research CVEs, exploits, and techniques in the background.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-research" className="text-sm font-normal text-muted-foreground">
+              {lhResearch ? t("LH research · On") : t("LH research · Off")}
+            </Label>
+            <Switch
+              id="lh-research"
+              checked={lhResearch}
+              disabled={!loaded}
+              onCheckedChange={toggleLHResearch}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness visual explanations")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Markup images with arrows/labels, crop figures from PDFs, build interactive demos.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-visual" className="text-sm font-normal text-muted-foreground">
+              {lhVisual ? t("LH visual · On") : t("LH visual · Off")}
+            </Label>
+            <Switch
+              id="lh-visual"
+              checked={lhVisual}
+              disabled={!loaded}
+              onCheckedChange={toggleLHVisual}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness plugin architecture")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Extendable red team capabilities via discoverable community plugins.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-plugin" className="text-sm font-normal text-muted-foreground">
+              {lhPlugin ? t("LH plugin · On") : t("LH plugin · Off")}
+            </Label>
+            <Switch
+              id="lh-plugin"
+              checked={lhPlugin}
+              disabled={!loaded}
+              onCheckedChange={toggleLHPlugin}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("LearnHarness cost meter")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Live API cost estimation for LLM, search, and external services.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="lh-cost" className="text-sm font-normal text-muted-foreground">
+              {lhCost ? t("LH cost · On") : t("LH cost · Off")}
+            </Label>
+            <Switch
+              id="lh-cost"
+              checked={lhCost}
+              disabled={!loaded}
+              onCheckedChange={toggleLHCost}
             />
           </CardContent>
         </Card>

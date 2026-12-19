@@ -44,6 +44,22 @@ export type SettingsSwitches = {
   hermesContext: boolean;
   /** Hermes slash commands (off by default): /new, /model, /skills, etc. */
   hermesCLI: boolean;
+  /** LearnHarness persistent knowledge graph (off by default). */
+  lhGraph: boolean;
+  /** LearnHarness adaptive Measure -> Plan -> Teach -> Practice cycle (off by default). */
+  lhLesson: boolean;
+  /** LearnHarness think-out-loud reasoning capture (off by default). */
+  lhThinking: boolean;
+  /** LearnHarness path-based file attachments (off by default). */
+  lhFile: boolean;
+  /** LearnHarness background research (off by default). */
+  lhResearch: boolean;
+  /** LearnHarness visual explanations (off by default). */
+  lhVisual: boolean;
+  /** LearnHarness plugin architecture (off by default). */
+  lhPlugin: boolean;
+  /** LearnHarness live API cost meter (off by default). */
+  lhCost: boolean;
 };
 
 export type SettingsSwitch = keyof SettingsSwitches;
@@ -111,6 +127,14 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     hermesGateway: false,
     hermesContext: false,
     hermesCLI: false,
+    lhGraph: false,
+    lhLesson: false,
+    lhThinking: false,
+    lhFile: false,
+    lhResearch: false,
+    lhVisual: false,
+    lhPlugin: false,
+    lhCost: false,
   },
   webSearch: { enabled: false, backend: "ddgs", proxy: "" },
   apiKeys: {
@@ -157,6 +181,14 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       hermesGateway: !!s.hermes_gateway,
       hermesContext: !!s.hermes_context,
       hermesCLI: !!s.hermes_cli,
+      lhGraph: !!s.learnharness_graph,
+      lhLesson: !!s.learnharness_lesson,
+      lhThinking: !!s.learnharness_thinking,
+      lhFile: !!s.learnharness_file,
+      lhResearch: !!s.learnharness_research,
+      lhVisual: !!s.learnharness_visual,
+      lhPlugin: !!s.learnharness_plugin,
+      lhCost: !!s.learnharness_cost,
     }),
   );
   next = setSlice(

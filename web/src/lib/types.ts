@@ -1123,6 +1123,14 @@ export interface Settings {
   hermes_gateway?: boolean; // Hermes messaging gateway (off by default); Telegram/Discord/Slack/etc
   hermes_context?: boolean; // Hermes context files (off by default); project context shaping conversations
   hermes_cli?: boolean; // Hermes slash commands (off by default); /new, /model, /skills, etc.
+  learnharness_graph?: boolean; // LearnHarness persistent knowledge graph (off by default)
+  learnharness_lesson?: boolean; // LearnHarness adaptive Measure -> Plan -> Teach -> Practice cycle (off by default)
+  learnharness_thinking?: boolean; // LearnHarness think-out-loud reasoning capture (off by default)
+  learnharness_file?: boolean; // LearnHarness path-based file attachments (off by default)
+  learnharness_research?: boolean; // LearnHarness background research (off by default)
+  learnharness_visual?: boolean; // LearnHarness visual explanations (off by default)
+  learnharness_plugin?: boolean; // LearnHarness plugin architecture (off by default)
+  learnharness_cost?: boolean; // LearnHarness live API cost meter (off by default)
   // Web search. brave_key_set / tavily_key_set / keenable_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;
