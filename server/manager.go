@@ -336,6 +336,7 @@ type Manager struct {
 	lhVisualOn        bool // LearnHarness visual explanations (off by default; settings.learnharness_visual)
 	lhPluginOn        bool // LearnHarness plugin architecture (off by default; settings.learnharness_plugin)
 	lhCostOn          bool // LearnHarness live API cost meter (off by default; settings.learnharness_cost)
+	darkswordOn       bool // DarkSword iOS reverse engineering (off by default; settings.darksword_enabled). FairPlay decryption, class dumping, keychain extraction.
 	// Web search switch and source (off by default; settings.web_search_*). brave-free needs braveKey; tavily needs tavilyKey;
 	// keenable works keyless or with keenableKey.
 	// webSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic.
@@ -407,6 +408,8 @@ const (
 	settingLearnHarnessVisualOn   = "learnharness_visual"
 	settingLearnHarnessPluginOn   = "learnharness_plugin"
 	settingLearnHarnessCostOn     = "learnharness_cost"
+	settingDarkswordOn            = "darksword_enabled"
+	settingDeepResearchOn         = "deep_research_enabled"
 	settingWebSearchOn            = "web_search_enabled"
 	settingWebSearchBackend       = "web_search_backend"
 	settingBraveKey               = "brave_search_api_key"
@@ -731,6 +734,11 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	m.lhVisualOn = pg.GetBool(settingLearnHarnessVisualOn, false)
 	m.lhPluginOn = pg.GetBool(settingLearnHarnessPluginOn, false)
 	m.lhCostOn = pg.GetBool(settingLearnHarnessCostOn, false)
+	// DarkSword iOS reverse engineering (off by default). FairPlay decryption,
+	// class dumping, entitlement extraction, keychain access for iOS apps.
+	m.darkswordOn = pg.GetBool(settingDarkswordOn, false)
+	// Deep web research (off by default). Multi-step search → read → synthesize → iterate for uncensored deep research.
+	m.deepResearchOn = pg.GetBool(settingDeepResearchOn, false)
 	// Load persisted web-search config (default: off, ddgs).
 	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
 	if v, ok, _ := pg.GetSetting(settingWebSearchBackend); ok && v != "" {
@@ -1315,6 +1323,48 @@ func (m *Manager) SetLearnHarnessCostEnabled(on bool) error {
 	}
 	m.mu.Lock()
 	m.lhCostOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// DarkSwordEnabled reports whether the DarkSword iOS reverse engineering module is on
+// (off by default; settings.darksword_enabled). When on, FairPlay decryption,
+// class dumping, entitlement extraction, and keychain access are active for iOS apps.
+func (m *Manager) DarkSwordEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.darkswordOn
+}
+
+// SetDarkSwordEnabled persists and applies the DarkSword toggle. Takes effect
+// immediately.
+func (m *Manager) SetDarkSwordEnabled(on bool) error {
+	if err := m.pg.SetBool(settingDarkswordOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.darkswordOn = on
+	m.mu.Unlock()
+	return nil
+}
+
+// DeepResearchEnabled reports whether deep web research is on (off by default;
+// settings.deep_research_enabled). When on, multi-step search → read →
+// synthesize → iterate research is available for uncensored deep research.
+func (m *Manager) DeepResearchEnabled() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.deepResearchOn
+}
+
+// SetDeepResearchEnabled persists and applies the deep research toggle.
+// Takes effect immediately.
+func (m *Manager) SetDeepResearchEnabled(on bool) error {
+	if err := m.pg.SetBool(settingDeepResearchOn, on); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.deepResearchOn = on
 	m.mu.Unlock()
 	return nil
 }

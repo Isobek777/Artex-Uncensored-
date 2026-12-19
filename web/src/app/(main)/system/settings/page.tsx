@@ -54,7 +54,7 @@ export default function SystemSettingsPage() {
     runtime,
     trafficRetention,
   } = state;
-  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode, evasionEnabled, c2Enabled, credsEnabled, lateralEnabled, exfilEnabled, opsecEnabled, vulnResearchEnabled, hermesSkills, hermesMemory, hermesModel, hermesScheduler, hermesSubagent, hermesGateway, hermesContext, hermesCLI, lhGraph, lhLesson, lhThinking, lhFile, lhResearch, lhVisual, lhPlugin, lhCost } = switches;
+  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction, reaEnabled, hackerMode, evasionEnabled, c2Enabled, credsEnabled, lateralEnabled, exfilEnabled, opsecEnabled, vulnResearchEnabled, hermesSkills, hermesMemory, hermesModel, hermesScheduler, hermesSubagent, hermesGateway, hermesContext, hermesCLI, lhGraph, lhLesson, lhThinking, lhFile, lhResearch, lhVisual, lhPlugin, lhCost, darksword, deepResearchEnabled } = switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -669,6 +669,38 @@ export default function SystemSettingsPage() {
   const toggleLHCost = (v: boolean) => {
     dispatch({ type: "switchChanged", key: "lhCost", value: v });
     lhCostSave.mutate(v);
+  };
+
+  const darkswordSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ darksword_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled DarkSword iOS reverse engineering") : t("Disabled DarkSword iOS reverse engineering"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "darksword", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleDarksword = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "darksword", value: v });
+    darkswordSave.mutate(v);
+  };
+
+  const deepResearchSave = useMutation({
+    mutationFn: (v: boolean) => api.setSettings({ deep_research_enabled: v }),
+    onSuccess: (s) => {
+      apply(s);
+      toast.success(v ? t("Enabled deep web research") : t("Disabled deep web research"));
+    },
+    onError: (e, v) => {
+      dispatch({ type: "switchChanged", key: "deepResearchEnabled", value: !v });
+      saveFailed(e as Error);
+    },
+  });
+  const toggleDeepResearch = (v: boolean) => {
+    dispatch({ type: "switchChanged", key: "deepResearchEnabled", value: v });
+    deepResearchSave.mutate(v);
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -1738,6 +1770,60 @@ export default function SystemSettingsPage() {
               checked={lhCost}
               disabled={!loaded}
               onCheckedChange={toggleLHCost}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("DarkSword iOS reverse engineering")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "FairPlay decryption, class dumping, entitlement extraction, keychain access, and ARM64 disassembly for iOS applications.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="darksword-enabled" className="text-sm font-normal text-muted-foreground">
+              {darksword ? t("DarkSword · On") : t("DarkSword · Off")}
+            </Label>
+            <Switch
+              id="darksword-enabled"
+              checked={darksword}
+              disabled={!loaded}
+              onCheckedChange={toggleDarksword}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Deep web research")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Multi-step search → read → synthesize → iterate for uncensored deep research. Select backend and API key in web search settings.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="deep-research-enabled" className="text-sm font-normal text-muted-foreground">
+              {deepResearchEnabled ? t("Deep research · On") : t("Deep research · Off")}
+            </Label>
+            <Switch
+              id="deep-research-enabled"
+              checked={deepResearchEnabled}
+              disabled={!loaded}
+              onCheckedChange={toggleDeepResearch}
             />
           </CardContent>
         </Card>

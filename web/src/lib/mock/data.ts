@@ -3546,6 +3546,8 @@ export const settings: Settings = {
   learnharness_visual: false,
   learnharness_plugin: false,
   learnharness_cost: false,
+  darksword_enabled: false,
+  deep_research_enabled: false,
 };
 
 // ── LLM polling (failover)──────────────────────────────────────────────────────

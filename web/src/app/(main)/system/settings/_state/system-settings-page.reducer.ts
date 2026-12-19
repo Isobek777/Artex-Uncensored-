@@ -60,6 +60,10 @@ export type SettingsSwitches = {
   lhPlugin: boolean;
   /** LearnHarness live API cost meter (off by default). */
   lhCost: boolean;
+  /** DarkSword iOS reverse engineering (off by default): FairPlay decryption, class dumping, keychain extraction. */
+  darksword: boolean;
+  /** Deep web research (off by default): multi-step search → read → synthesize → iterate for uncensored deep research. */
+  deepResearchEnabled: boolean;
 };
 
 export type SettingsSwitch = keyof SettingsSwitches;
@@ -135,6 +139,8 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     lhVisual: false,
     lhPlugin: false,
     lhCost: false,
+    darksword: false,
+    deepResearchEnabled: false,
   },
   webSearch: { enabled: false, backend: "ddgs", proxy: "" },
   apiKeys: {
@@ -189,6 +195,8 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       lhVisual: !!s.learnharness_visual,
       lhPlugin: !!s.learnharness_plugin,
       lhCost: !!s.learnharness_cost,
+      darksword: !!s.darksword_enabled,
+      deepResearchEnabled: !!s.deep_research_enabled,
     }),
   );
   next = setSlice(

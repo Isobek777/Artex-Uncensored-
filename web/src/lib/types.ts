@@ -1131,6 +1131,8 @@ export interface Settings {
   learnharness_visual?: boolean; // LearnHarness visual explanations (off by default)
   learnharness_plugin?: boolean; // LearnHarness plugin architecture (off by default)
   learnharness_cost?: boolean; // LearnHarness live API cost meter (off by default)
+  darksword_enabled?: boolean; // DarkSword iOS reverse engineering (off by default); FairPlay decryption, class dumping, keychain extraction
+  deep_research_enabled?: boolean; // Deep web research (off by default); multi-step search → read → synthesize → iterate for uncensored deep research
   // Web search. brave_key_set / tavily_key_set / keenable_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;
