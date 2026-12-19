@@ -4374,6 +4374,8 @@ func (s *Server) settingsPayload() map[string]any {
 		"triage_profile_id":        s.triageProfileID(),
 		"triage_min_confidence":    s.triageMinConfidence(),
 		"llm_record":               s.m.LLMRecordEnabled(),
+		"rea_enabled":              s.m.ReaEnabled(),
+		"hacker_mode":              s.m.HackerEnabled(),
 		"web_search_enabled":       on,
 		"web_search_backend":       backend,
 		"brave_key_set":            strings.TrimSpace(braveKey) != "",
@@ -4457,6 +4459,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// Traffic retention window in days; 0 keeps recorded traffic forever.
 		TrafficRetentionDays *int  `json:"traffic_retention_days"`
 		LLMRecord            *bool `json:"llm_record"` // LLM recording switch (default off); takes effect immediately, no agent rebuild needed
+		ReaEnabled           *bool `json:"rea_enabled"` // REA reverse-engineering MCP switch (default off); takes effect immediately — when off REA is not started
+		HackerMode           *bool `json:"hacker_mode"` // hacker persona max-settings switch (default off); when on every provider/AI connection runs the elite hacker system prompt with REA reverse-engineering tradecraft
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey/KeenableKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear. The Keenable
 		// key is optional even when its backend is selected: empty uses the keyless public endpoint.
@@ -4631,6 +4635,20 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.LLMRecord != nil {
 		// The recorder reads this flag on every call; toggling takes effect immediately, no applyLLM rebuild needed.
 		if err := s.m.SetLLMRecordEnabled(*req.LLMRecord); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.ReaEnabled != nil {
+		// Takes effect immediately: when off REA is not started (no memory, no CPU); when on it may be launched.
+		if err := s.m.SetReaEnabled(*req.ReaEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.HackerMode != nil {
+		// Takes effect immediately: the next agent build injects the hacker persona block into every system prompt.
+		if err := s.m.SetHackerEnabled(*req.HackerMode); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

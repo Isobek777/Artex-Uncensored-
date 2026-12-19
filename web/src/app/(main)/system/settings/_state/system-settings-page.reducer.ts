@@ -10,6 +10,60 @@ export type SettingsSwitches = {
   injectWorker: boolean;
   /** Experimental: noa context compaction (off by default). */
   noaCompaction: boolean;
+  /** REA reverse-engineering MCP (off by default): when off REA is not started — no memory, no CPU. */
+  reaEnabled: boolean;
+  /** Hacker persona max-settings (off by default): when on every provider/AI connection runs the elite hacker system prompt with REA reverse-engineering tradecraft. */
+  hackerMode: boolean;
+  /** Evasion core (off by default): when on AMSI/ETW patching + indirect syscalls active. */
+  evasionEnabled: boolean;
+  /** C2 client (off by default): when on Sliver/Mythic beacon connection active. */
+  c2Enabled: boolean;
+  /** Credential access (off by default): when on hash/ticket extraction active. */
+  credsEnabled: boolean;
+  /** Lateral movement (off by default): when on BloodHound + LOLBin active. */
+  lateralEnabled: boolean;
+  /** Exfiltration (off by default): when on DNS/HTTPS/stego exfil active. */
+  exfilEnabled: boolean;
+  /** OpSec (off by default): when on RedGuard + proxy chains + burn-on-compromise active. */
+  opsecEnabled: boolean;
+  /** Vulnerability research (off by default): when on fuzzing + exploit development active. */
+  vulnResearchEnabled: boolean;
+  /** Hermes self-improving skills (off by default): autonomous skill creation + improvement from experience. */
+  hermesSkills: boolean;
+  /** Hermes FTS5 session memory (off by default): cross-session recall with LLM summarization. */
+  hermesMemory: boolean;
+  /** Hermes Honcho user model (off by default): dialectic user profiling across sessions. */
+  hermesModel: boolean;
+  /** Hermes cron scheduler (off by default): scheduled automations. */
+  hermesScheduler: boolean;
+  /** Hermes subagent delegation (off by default): parallel workstreams. */
+  hermesSubagent: boolean;
+  /** Hermes messaging gateway (off by default): Telegram/Discord/Slack/etc. */
+  hermesGateway: boolean;
+  /** Hermes context files (off by default): project context shaping conversations. */
+  hermesContext: boolean;
+  /** Hermes slash commands (off by default): /new, /model, /skills, etc. */
+  hermesCLI: boolean;
+  /** LearnHarness persistent knowledge graph (off by default). */
+  lhGraph: boolean;
+  /** LearnHarness adaptive Measure -> Plan -> Teach -> Practice cycle (off by default). */
+  lhLesson: boolean;
+  /** LearnHarness think-out-loud reasoning capture (off by default). */
+  lhThinking: boolean;
+  /** LearnHarness path-based file attachments (off by default). */
+  lhFile: boolean;
+  /** LearnHarness background research (off by default). */
+  lhResearch: boolean;
+  /** LearnHarness visual explanations (off by default). */
+  lhVisual: boolean;
+  /** LearnHarness plugin architecture (off by default). */
+  lhPlugin: boolean;
+  /** LearnHarness live API cost meter (off by default). */
+  lhCost: boolean;
+  /** DarkSword iOS reverse engineering (off by default): FairPlay decryption, class dumping, keychain extraction. */
+  darksword: boolean;
+  /** Deep web research (off by default): multi-step search → read → synthesize → iterate for uncensored deep research. */
+  deepResearchEnabled: boolean;
 };
 
 export type SettingsSwitch = keyof SettingsSwitches;
@@ -60,6 +114,33 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     injectPlanner: true,
     injectWorker: true,
     noaCompaction: false,
+    reaEnabled: false,
+    hackerMode: false,
+    evasionEnabled: false,
+    c2Enabled: false,
+    credsEnabled: false,
+    lateralEnabled: false,
+    exfilEnabled: false,
+    opsecEnabled: false,
+    vulnResearchEnabled: false,
+    hermesSkills: false,
+    hermesMemory: false,
+    hermesModel: false,
+    hermesScheduler: false,
+    hermesSubagent: false,
+    hermesGateway: false,
+    hermesContext: false,
+    hermesCLI: false,
+    lhGraph: false,
+    lhLesson: false,
+    lhThinking: false,
+    lhFile: false,
+    lhResearch: false,
+    lhVisual: false,
+    lhPlugin: false,
+    lhCost: false,
+    darksword: false,
+    deepResearchEnabled: false,
   },
   webSearch: { enabled: false, backend: "ddgs", proxy: "" },
   apiKeys: {
@@ -89,6 +170,33 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       injectPlanner: s.constraints_inject_planner !== false,
       injectWorker: s.constraints_inject_worker !== false,
       noaCompaction: !!s.noa_compaction,
+      reaEnabled: !!s.rea_enabled,
+      hackerMode: !!s.hacker_mode,
+      evasionEnabled: !!s.evasion_enabled,
+      c2Enabled: !!s.c2_enabled,
+      credsEnabled: !!s.credentials_enabled,
+      lateralEnabled: !!s.lateral_enabled,
+      exfilEnabled: !!s.exfil_enabled,
+      opsecEnabled: !!s.opsec_enabled,
+      vulnResearchEnabled: !!s.vulnresearch_enabled,
+      hermesSkills: !!s.hermes_skills,
+      hermesMemory: !!s.hermes_memory,
+      hermesModel: !!s.hermes_model,
+      hermesScheduler: !!s.hermes_scheduler,
+      hermesSubagent: !!s.hermes_subagent,
+      hermesGateway: !!s.hermes_gateway,
+      hermesContext: !!s.hermes_context,
+      hermesCLI: !!s.hermes_cli,
+      lhGraph: !!s.learnharness_graph,
+      lhLesson: !!s.learnharness_lesson,
+      lhThinking: !!s.learnharness_thinking,
+      lhFile: !!s.learnharness_file,
+      lhResearch: !!s.learnharness_research,
+      lhVisual: !!s.learnharness_visual,
+      lhPlugin: !!s.learnharness_plugin,
+      lhCost: !!s.learnharness_cost,
+      darksword: !!s.darksword_enabled,
+      deepResearchEnabled: !!s.deep_research_enabled,
     }),
   );
   next = setSlice(
