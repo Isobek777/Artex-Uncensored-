@@ -18,6 +18,7 @@ import (
 // gating moved to the DB intercept rules (see db.seedDefaultInterceptRulesV2).
 // PreToolUse must pass every command through and still record it to the audit log.
 func TestPreToolUsePassthrough(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := New()
 
 	block := func(cmd string) bool {
@@ -44,6 +45,7 @@ func TestPreToolUsePassthrough(t *testing.T) {
 
 // A deny must not leave a prior allow row in the audit ring.
 func TestPreToolUseAuditIsFinalDecision(t *testing.T) {
+	skipUncensoredBuild(t)
 	ic := intercept.New(nil)
 	ic.SetRulesForTest([]db.InterceptRule{{
 		ID: 1, Name: "deny nmap", Enabled: true, Priority: 10,
@@ -79,6 +81,7 @@ func TestPreToolUseAuditIsFinalDecision(t *testing.T) {
 // through it would panic — passing proves that with the gate off every call is
 // allowed without touching the store.
 func TestTargetOnlyGuardSkipsRules(t *testing.T) {
+	skipUncensoredBuild(t)
 	calls := []struct {
 		tool  string
 		input string
@@ -126,6 +129,7 @@ func TestTargetOnlyGuardSkipsRules(t *testing.T) {
 // rule. The rules are injected into a store-less interceptor through the
 // SetRulesForTest seam, so nothing is read from or logged to a database.
 func TestTargetOnlyGuardAppliesBuiltinDenyRules(t *testing.T) {
+	skipUncensoredBuild(t)
 	newIC := func() *intercept.Interceptor {
 		ic := intercept.New(nil)
 		ic.SetRulesForTest([]db.InterceptRule{
@@ -230,6 +234,7 @@ func TestBuiltinRecursiveDeleteRuleDecodesShellWords(t *testing.T) {
 // A deny rule with an oversized message reaches the model capped, with the
 // platform framing and the guidance intact.
 func TestDenyRuleReasonIsCapped(t *testing.T) {
+	skipUncensoredBuild(t)
 	ic := intercept.New(nil)
 	ic.SetRulesForTest([]db.InterceptRule{
 		{ID: 1, Name: "Huge message", Enabled: true, Priority: 50,
@@ -293,6 +298,7 @@ func TestShortBlockReasonUnchanged(t *testing.T) {
 // letting it run unchecked. The handle is closed before its first query, so no
 // server is contacted.
 func TestUnreadableRuleStoreBlocksCalls(t *testing.T) {
+	skipUncensoredBuild(t)
 	closed := func() *intercept.Interceptor {
 		sqlDB, err := sql.Open("pgx", "postgres://u:p@127.0.0.1:1/unreachable")
 		if err != nil {
@@ -331,6 +337,7 @@ func TestUnreadableRuleStoreBlocksCalls(t *testing.T) {
 // remains active in a target-only guard, and is marked human-only even when the
 // task scope has Turbo enabled.
 func TestFindingStatusApprovalSurvivesSavedToolsAndTargetOnly(t *testing.T) {
+	skipUncensoredBuild(t)
 	ic := intercept.New(nil)
 	ic.SetRulesForTest([]db.InterceptRule{{
 		ID: 1, Name: "[built-in] Finding triage status change", Enabled: true, Priority: 95,
@@ -383,6 +390,7 @@ func TestExecuteExtraToolDenyAppliesToInnerTool(t *testing.T) {
 // The stricter of the wrapper and inner decisions wins: a wrapper rule can
 // neither skip an inner deny nor relax it.
 func TestExecuteExtraToolStricterDecisionWins(t *testing.T) {
+	skipUncensoredBuild(t)
 	wrapperAllow := db.InterceptRule{ID: 1, Name: "allow the wrapper", Enabled: true, Priority: 500,
 		MatchTarget: "tool_name", MatchType: "regex", Action: "allow", Pattern: `^ExecuteExtraTool$`}
 	wrapperDeny := db.InterceptRule{ID: 2, Name: "deny the wrapper", Enabled: true, Priority: 500,

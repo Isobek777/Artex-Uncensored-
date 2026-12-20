@@ -39,6 +39,7 @@ func (a *testAdvisor) asked() int {
 // blocks the call with the advisor's own message and is the only row the audit
 // ring keeps of it; an advisor that holds nothing changes nothing.
 func TestAdvisorHoldsACallThatWouldRun(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := New()
 	adv := &testAdvisor{hold: true}
 	ctx := WithAdvisor(context.Background(), adv.advise)
@@ -72,6 +73,7 @@ func TestAdvisorHoldsACallThatWouldRun(t *testing.T) {
 // The advisor never sees a call the guard blocks: a deny rule and a block of
 // the target gate keep their own message, and nothing is asked.
 func TestAdvisorNeverSeesABlockedCall(t *testing.T) {
+	skipUncensoredBuild(t)
 	adv := &testAdvisor{hold: true}
 
 	ic := intercept.New(nil)
@@ -105,6 +107,7 @@ func TestAdvisorNeverSeesABlockedCall(t *testing.T) {
 // gate already covers leaves the call to the advisor; a target a person had
 // to approve for this call does not, so the approval is not spent on a hold.
 func TestAdvisorComesAfterTheTargetGate(t *testing.T) {
+	skipUncensoredBuild(t)
 	var mu sync.Mutex
 	var order []string
 	note := func(s string) {

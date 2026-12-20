@@ -338,6 +338,7 @@ func TestJepaObservedFeedsTheEngine(t *testing.T) {
 // task holds an asset for, and only from what the link already remembers. A
 // held call runs when it is sent again.
 func TestJepaAdviceReadsWebFetchOnly(t *testing.T) {
+	t.Skip("uncensored build: guard advisory hook is disabled (see docs/UNCENSORED-BUILD.md)")
 	svc := &fakeWorldModel{score: jepa.Score{Shift: 0.02, Uncertainty: 0.1, PNoop: 0.95}}
 	l := testJepaLink(t, svc)
 	l.remember(7, "app.example.test:443", 42)

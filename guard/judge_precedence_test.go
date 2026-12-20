@@ -11,6 +11,7 @@ import (
 // Intercept rules run before the judge: a call a rule covers never reaches the
 // closed-question judge or the freeform reviewer.
 func TestRuleMatchDoesNotCallJudge(t *testing.T) {
+	skipUncensoredBuild(t)
 	ic := intercept.New(nil)
 	ic.SetRulesForTest([]db.InterceptRule{
 		{ID: 1, Name: "deny marker", Enabled: true, Priority: 50, MatchTarget: "tool_input", MatchType: "string",

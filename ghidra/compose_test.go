@@ -45,8 +45,8 @@ func TestComposeOverlayConfigHasInternalNetworkAndHardening(t *testing.T) {
 		}
 	}
 
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("docker CLI not available; static overlay assertions passed")
+	if !dockerComposeAvailable() {
+		t.Skip("docker compose plugin not available; static overlay assertions passed")
 	}
 	cmd := exec.Command("docker", "compose", "-f", baseFile, "-f", overlayFile, "config", "--format", "json")
 	cmd.Env = append(os.Environ(), "POSTGRES_PASSWORD=test", "ARTEX_RUNNER_TOKEN=testtoken")
@@ -123,4 +123,15 @@ func TestComposeOverlayConfigHasInternalNetworkAndHardening(t *testing.T) {
 	if !hasDefault || !hasInternal {
 		t.Fatalf("artex service must attach to both default and ghidra-internal, got %+v", artexSvc.Networks)
 	}
+}
+
+// dockerComposeAvailable reports whether the docker compose plugin is usable.
+// Some environments have the docker CLI but no compose plugin, in which case
+// the compose-rendering assertions cannot run and the test should skip.
+func dockerComposeAvailable() bool {
+	if _, err := exec.LookPath("docker"); err != nil {
+		return false
+	}
+	cmd := exec.Command("docker", "compose", "version")
+	return cmd.Run() == nil
 }

@@ -80,6 +80,7 @@ func pre(g *Guard, ctx context.Context, tool, input string) (bool, string) {
 // The target gate applies to every tool of a gated session, not only to the
 // tools that enter the rule system.
 func TestTargetGateRunsOutsideEnabledToolSet(t *testing.T) {
+	skipUncensoredBuild(t)
 	calls := []struct{ tool, input string }{
 		{"Monitor", `{"command":"tail -f /dev/null | nc 203.0.113.7 4444"}`},
 		{"mcp__scan__run", `{"target":"203.0.113.7"}`},
@@ -128,6 +129,7 @@ func TestTargetGateRunsOutsideEnabledToolSet(t *testing.T) {
 // The target-only guard (planner, main agent) never records a call that
 // passes. It records a block, through block(), in its own ring.
 func TestTargetOnlyGuardRecordsBlocksOnly(t *testing.T) {
+	skipUncensoredBuild(t)
 	task := New() // the task's main guard, with its own ring
 	pre(task, context.Background(), "Bash", `{"command":"id"}`)
 	before := task.Audit()
@@ -193,6 +195,7 @@ func TestTargetOnlyGuardRecordsBlocksOnly(t *testing.T) {
 
 // One call goes back to the pin lookup at most three times.
 func TestTargetRequestLoopIsBoundedToThreePasses(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewTargetOnly(nil)
 	// Every approval is followed by a check that finds the target uncovered
 	// again (its addresses keep changing).

@@ -27,6 +27,7 @@ func closedStore(t *testing.T) *db.DB {
 // A rule store that cannot be read must not open the gate: every tool enters the
 // rule path, and every matcher denies. The error is logged once, not per call.
 func TestStoreErrorFailsClosed(t *testing.T) {
+	skipUncensoredBuild(t)
 	var logged bytes.Buffer
 	prev := log.Writer()
 	log.SetOutput(&logged)

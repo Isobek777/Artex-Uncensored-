@@ -363,8 +363,8 @@ func composeRendered(t *testing.T, extra ...string) composeProject {
 
 func renderComposeFiles(t *testing.T, files []string, extra ...string) composeProject {
 	t.Helper()
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("docker CLI not available")
+	if !dockerComposeAvailable() {
+		t.Skip("docker compose plugin not available")
 	}
 	env := make([]string, 0, len(os.Environ())+3)
 	for _, kv := range os.Environ() {
@@ -742,4 +742,13 @@ func TestDockerBackendWorkerPythonBytecodeEnv(t *testing.T) {
 	if _, ok := tmpfs[WorkerPycachePrefix]; ok {
 		t.Fatalf("pycache prefix root is writable, stdlib cache could be replaced: %v", tmpfs)
 	}
+}
+
+// dockerComposeAvailable reports whether the docker compose plugin is usable.
+func dockerComposeAvailable() bool {
+	if _, err := exec.LookPath("docker"); err != nil {
+		return false
+	}
+	cmd := exec.Command("docker", "compose", "version")
+	return cmd.Run() == nil
 }

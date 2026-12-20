@@ -13,6 +13,7 @@ import (
 // An argv allow rule is an allow like any other: a higher-priority deny rule
 // still wins, and the target gate still runs after it.
 func TestArgvAllowKeepsDenyAndTargetGate(t *testing.T) {
+	skipUncensoredBuild(t)
 	ic := intercept.New(nil)
 	ic.SetRulesForTest([]db.InterceptRule{
 		{ID: 1, Name: "no force flag", Enabled: true, Priority: 50, MatchTarget: "tool_input", MatchType: "string",

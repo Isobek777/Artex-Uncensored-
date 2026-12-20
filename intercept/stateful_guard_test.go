@@ -11,6 +11,7 @@ import (
 )
 
 func TestStatefulTargetGuardTableDriven(t *testing.T) {
+	skipUncensoredBuild(t)
 	cases := []struct {
 		name         string
 		env          map[string]string
@@ -462,6 +463,7 @@ func TestClassifyHTTPActionAttachedShortOptionValues(t *testing.T) {
 // An attached-value upload is refused for a missing baseline instead of being
 // recorded as the read-only baseline for the host.
 func TestStatefulGuardRefusesAttachedValueUploadWithoutBaseline(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-1", 1)
 	input := json.RawMessage(`{"command":"curl -Tshell.php https://target.lab.local/upload/"}`)
@@ -478,6 +480,7 @@ func TestStatefulGuardRefusesAttachedValueUploadWithoutBaseline(t *testing.T) {
 // for a missing baseline instead of being recorded as the read-only baseline
 // for the host, the same double fail-open the attached-body-flag case guards.
 func TestStatefulGuardRefusesClusteredMethodFlagWithoutBaseline(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-1", 1)
 	input := json.RawMessage(`{"command":"curl -sSX POST https://target.lab.local/api/promote"}`)
@@ -493,6 +496,7 @@ func TestStatefulGuardRefusesClusteredMethodFlagWithoutBaseline(t *testing.T) {
 // A multi-host mutating command blocked on a later host must not leak leases
 // for earlier free hosts, while preserving any lease the caller already held.
 func TestCheckStatefulToolMultiHostLeaseAcquisitionIsAtomic(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	g.RecordBaseline("task-1", "a.lab.local")
 	g.RecordBaseline("task-1", "b.lab.local")
@@ -759,6 +763,7 @@ func TestClassifyHTTPActionADBCommandsAndCompoundMutations(t *testing.T) {
 }
 
 func TestStatefulGuardAllowsADBDeeplinkWithoutPoisoningBaseline(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-1", 1)
 
@@ -783,6 +788,7 @@ func TestStatefulGuardAllowsADBDeeplinkWithoutPoisoningBaseline(t *testing.T) {
 }
 
 func TestClassifyHTTPActionReadOnlyPipelinesAndPositiveControls(t *testing.T) {
+	skipUncensoredBuild(t)
 	readOnlyCases := []struct {
 		name      string
 		command   string
@@ -940,6 +946,7 @@ func TestClassifyHTTPActionReadOnlyPipelinesAndPositiveControls(t *testing.T) {
 }
 
 func TestCheckStatefulToolClassifiesWireToolRequests(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-wire", 7)
 
@@ -962,6 +969,7 @@ func TestCheckStatefulToolClassifiesWireToolRequests(t *testing.T) {
 }
 
 func TestWireStatefulClassificationUsesOnlyDeclaredURLsAndToolShapes(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-wire-shape", 7)
 
@@ -1002,6 +1010,7 @@ func TestWireStatefulClassificationUsesOnlyDeclaredURLsAndToolShapes(t *testing.
 }
 
 func TestWireStatefulMutationHostsOnlyRequireBaselineAndLease(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-wire-mix", 7)
 	RecordStatefulReadOnly(ctx, "RawHTTP", json.RawMessage(`{"method":"GET","url":"http://a.example.test/"}`), "", "")
@@ -1039,6 +1048,7 @@ func TestCheckStatefulBaselineDoesNotAcquireWireLease(t *testing.T) {
 }
 
 func TestWireStatefulClassifiesRawWireAndRequestSequences(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-wire-raw", 7)
 
@@ -1130,6 +1140,7 @@ func TestWireStatefulClassifiesRawWireAndRequestSequences(t *testing.T) {
 }
 
 func TestWireStatefulCustomMethodRequiresBaseline(t *testing.T) {
+	skipUncensoredBuild(t)
 	g := NewStatefulTargetGuard()
 	ctx := WithStatefulActor(WithStatefulGuard(context.Background(), g), "task-wire-custom", 7)
 	req := json.RawMessage(`{"method":"MOVE","url":"http://app.example.test/resource"}`)

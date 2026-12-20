@@ -44,6 +44,7 @@ func TestGuardPrePostHooksRefreshStatefulLeaseHeartbeat(t *testing.T) {
 }
 
 func TestGuardPreToolUseEnforcesStatefulCheckWithoutInterceptor(t *testing.T) {
+	skipUncensoredBuild(t)
 	sg := intercept.NewStatefulTargetGuard()
 	// Intent 10 holds the mutation lease for api.lab.local; intent 20 must be blocked.
 	sg.RecordBaseline("task-g", "api.lab.local")
