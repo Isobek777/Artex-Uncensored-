@@ -404,6 +404,29 @@ The UI listens on `127.0.0.1` by default. To reach it from another machine (or f
 ARTEX runs inside WSL), set `ARTEX_BIND_ADDR=0.0.0.0` in `.env` (the setup token still protects the
 first-run claim), or keep loopback and use a reverse proxy or SSH tunnel.
 
+### Option 1b: one-command local start (no Docker)
+
+If you already have a `config.json` (or want to run the embedded binary directly), use the
+launcher. It checks PostgreSQL, starts or creates a local cluster under `data/pg` when the
+system database is not reachable, builds the embedded frontend + Go binary when needed, starts
+ARTEX on `127.0.0.1:8787` and waits for `/api/health`:
+
+```bash
+./start-local.sh              # build if missing, start in the background
+./start-local.sh --rebuild    # rebuild web/out and ./artex (embedded UI) first
+./start-local.sh --foreground # run in the foreground (Ctrl-C stops it)
+./start-local.sh --restart    # stop the running instance, then start again
+./start-local.sh --stop       # stop the background instance
+```
+
+Logs go to `data/artex.log`. Local runs default to `ARTEX_SANDBOX=off` (agent commands run on the
+host, logged as a degraded security mode); use the Docker Compose stack with the sandbox runner
+for real targets, or set `ARTEX_SANDBOX=required` once a runner is available. Override the
+address, proxy port or sandbox mode with `ARTEX_ADDR`, `ARTEX_PROXY` and `ARTEX_SANDBOX`.
+
+The first visit to `/setup` asks for the one-time setup token printed in `data/artex.log`
+(`grep -i "setup token" data/artex.log`).
+
 ### Option 2: Docker (Compose checkout build or prebuilt GHCR image)
 
 Build from a checkout with Docker Compose:

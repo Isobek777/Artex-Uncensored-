@@ -434,15 +434,27 @@ ON CONFLICT DO NOTHING`, r.kind, r.pattern, r.note); err != nil {
 // builtinSkillVisibility maps a shipped skill's directory name → the built-in
 // agent keys that should see it by default. The skill FILES themselves live on the
 // filesystem (SkillDir, loaded by norma at runtime); DB only carries this visibility
-// binding. Skills omitted here (e.g. playwright-cli, scopesentry) ship invisible by
-// default — the user turns them on per-agent when needed. scopesentry additionally
-// declares `mcps: ScopeSentry`, which only takes effect once it's made visible and
-// that MCP is enabled/configured.
+// binding. All 18 shipped skills are bound to worker, pentest, planner and
+// mainagent; skills with `mcps:` dependencies still need that MCP enabled.
 var builtinSkillVisibility = map[string][]string{
-	"api-recon":       {"pentest", "worker"},
-	"android-surface": {"pentest", "worker"},
-	"android-device":  {"pentest", "worker"},
-	"osint-geo":       {"pentest", "worker"},
+	"ai-app-security":         {"pentest", "worker", "planner", "mainagent"},
+	"android-surface":         {"pentest", "worker", "planner", "mainagent"},
+	"android-device":          {"pentest", "worker", "planner", "mainagent"},
+	"api-recon":               {"pentest", "worker", "planner", "mainagent"},
+	"api-security":            {"pentest", "worker", "planner", "mainagent"},
+	"bbot-recon":              {"pentest", "worker", "planner", "mainagent"},
+	"codeaudit":               {"pentest", "worker", "planner", "mainagent"},
+	"edr-bypass-re":           {"pentest", "worker", "planner", "mainagent"},
+	"finding-evidence":        {"pentest", "worker", "planner", "mainagent"},
+	"ghidra":                  {"pentest", "worker", "planner", "mainagent"},
+	"gsc-sast":                {"pentest", "worker", "planner", "mainagent"},
+	"nuclei-scan":             {"pentest", "worker", "planner", "mainagent"},
+	"osint-geo":               {"pentest", "worker", "planner", "mainagent"},
+	"patch-diff":              {"pentest", "worker", "planner", "mainagent"},
+	"playwright-cli":          {"pentest", "worker", "planner", "mainagent"},
+	"rea":                     {"pentest", "worker", "planner", "mainagent"},
+	"scopesentry":             {"pentest", "worker", "planner", "mainagent"},
+	"third-party-code-review": {"pentest", "worker", "planner", "mainagent"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default

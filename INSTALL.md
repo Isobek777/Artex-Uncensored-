@@ -44,6 +44,25 @@ at startup:
 docker compose logs artex | grep "Setup token"
 ```
 
+## Option 1b: local launcher, no Docker
+
+With `config.json` in the project root (created by `./install.sh` option 2 or copied from
+`config.example.json`), `./start-local.sh` builds the embedded UI + binary when needed, starts a
+user-owned PostgreSQL cluster in `data/pg` if no database is reachable, launches ARTEX on
+`127.0.0.1:8787` and waits for `/api/health`:
+
+```bash
+./start-local.sh              # start in the background
+./start-local.sh --rebuild    # rebuild web/out and ./artex first
+./start-local.sh --foreground # foreground (Ctrl-C stops)
+./start-local.sh --restart    # stop, then start again
+./start-local.sh --stop       # stop the background instance
+```
+
+Local runs default to `ARTEX_SANDBOX=off` (agent commands run on the host, a degraded security
+mode logged at startup). Use the Docker stack for real targets when the sandbox runner is
+available. Logs: `data/artex.log`.
+
 ## Option 2: Docker Compose manual
 
 ```bash
