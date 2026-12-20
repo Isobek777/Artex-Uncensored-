@@ -395,12 +395,23 @@ print_setup_token(){
   echo
   echo "================================================================================"
   echo "  ARTEX IS READY"
-  echo "  Open:        http://localhost:8787"
+  echo "  Open:        http://localhost:8787/setup"
   echo "  Setup token: $token"
   echo "  Token file:  .setup-token  (cat .setup-token to re-read it)"
-  echo "  Step:        paste the token at /setup, then set your login password"
+  echo "  Step:        paste the token, set your login password, sign in"
   echo "================================================================================"
   echo
+
+  # Auto-open the setup page in the default browser so login is one step.
+  open_setup_page
+}
+
+# open_setup_page launches the default browser at the /setup page.
+open_setup_page(){
+  case "$(uname -s)" in
+    Darwin) open "http://localhost:8787/setup" 2>/dev/null || true ;;
+    *)      xdg-open "http://localhost:8787/setup" 2>/dev/null || true ;;
+  esac
 }
 
 # ── 2) Local build & run ──────────────────────────────

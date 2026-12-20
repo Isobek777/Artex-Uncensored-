@@ -58,11 +58,12 @@ cd ARTEX
 ```
 
 This generates `.env` (with a random `POSTGRES_PASSWORD` and `ARTEX_RUNNER_TOKEN`), builds all
-images, starts the stack, waits for the health endpoint, then prints the one-time setup token
-prominently and writes it to `.setup-token`.
+images, starts the stack, waits for the health endpoint, extracts the one-time setup token from
+the container logs, prints it prominently, writes it to `.setup-token`, and auto-opens
+**http://localhost:8787/setup** in your default browser.
 
-Open **http://localhost:8787**. On the first visit `/setup` asks for the setup token — paste it from
-`.setup-token` (or `cat .setup-token`), then choose your console password.
+On the first visit `/setup` asks for the setup token — paste it from `.setup-token` (or
+`cat .setup-token`), then choose your console password.
 
 ```bash
 cat .setup-token
