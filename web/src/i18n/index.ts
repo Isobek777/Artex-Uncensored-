@@ -14,12 +14,14 @@ import es from "./locales/es.json";
 import fr from "./locales/fr.json";
 import id from "./locales/id.json";
 import ptBR from "./locales/pt-BR.json";
+import ru from "./locales/ru.json";
 import tr from "./locales/tr.json";
+import uz from "./locales/uz.json";
 import vi from "./locales/vi.json";
 import zhCN from "./locales/zh-CN.json";
 import zhTW from "./locales/zh-TW.json";
 
-export type Locale = "tr" | "en" | "es" | "fr" | "id" | "pt-BR" | "zh-CN" | "zh-TW" | "vi";
+export type Locale = "tr" | "en" | "ru" | "uz" | "es" | "fr" | "id" | "pt-BR" | "zh-CN" | "zh-TW" | "vi";
 
 // Used when nothing is saved and the browser language is not one of LOCALES,
 // and for the static prerender, which has no browser.
@@ -28,6 +30,8 @@ export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALES: { code: Locale; label: string }[] = [
   { code: "tr", label: "Türkçe" },
   { code: "en", label: "English" },
+  { code: "ru", label: "Русский" },
+  { code: "uz", label: "Oʻzbekcha" },
   { code: "es", label: "Español" },
   { code: "fr", label: "Français" },
   { code: "id", label: "Bahasa Indonesia" },
@@ -42,6 +46,8 @@ const STORAGE_KEY = "artex.locale";
 const DICTIONARIES: Record<Locale, Record<string, string>> = {
   tr: tr as Record<string, string>,
   en: {},
+  ru: ru as Record<string, string>,
+  uz: uz as Record<string, string>,
   es: es as Record<string, string>,
   fr: fr as Record<string, string>,
   id: id as Record<string, string>,
@@ -54,6 +60,8 @@ const DICTIONARIES: Record<Locale, Record<string, string>> = {
 const INTL_LOCALES: Record<Locale, string> = {
   tr: "tr-TR",
   en: "en-US",
+  ru: "ru-RU",
+  uz: "uz-UZ",
   es: "es-ES",
   fr: "fr-FR",
   id: "id-ID",

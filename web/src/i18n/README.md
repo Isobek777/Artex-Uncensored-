@@ -7,9 +7,10 @@ components, module constants, toasts and non-React helpers; missing keys fall ba
 to English. Keep keys, `{name}` placeholders, HTML formatting tags, Go template
 actions and literal command/API examples intact when adding translations.
 
-The registered locales are English (`en`), Turkish (`tr`), Spanish (`es`), French
-(`fr`), Indonesian (`id`), Brazilian Portuguese (`pt-BR`), Simplified Chinese
-(`zh-CN`), Traditional Chinese (Taiwan, `zh-TW`) and Vietnamese (`vi`). The Preferences language control renders
+The registered locales are English (`en`), Turkish (`tr`), Russian (`ru`),
+Uzbek (`uz`), Spanish (`es`), French (`fr`), Indonesian (`id`), Brazilian
+Portuguese (`pt-BR`), Simplified Chinese (`zh-CN`), Traditional Chinese
+(Taiwan, `zh-TW`) and Vietnamese (`vi`). The Preferences language control renders
 `LOCALES` directly. A saved
 `artex.locale` browser preference takes priority over browser language detection;
 otherwise an exact language tag, then its base language, is matched. Chinese tags
@@ -40,3 +41,9 @@ security practitioners use. It has the same interface-only scope.
 The Spanish dictionary was translated from the English source keys, using the
 neutral international Spanish used in security and IT tooling. It has the same
 interface-only scope.
+
+The Russian (`ru`) and Uzbek (`uz`) dictionaries were machine-translated from the
+English source keys with placeholders, Go template actions, HTML tags, URLs, env
+vars and technical identifiers protected and verified to match the source keys
+exactly. They have the same interface-only scope and can be refined later by
+native speakers; keys left in English are fallbacks for untranslatable tokens.
