@@ -49,6 +49,33 @@ justify it, and every autonomous action passes through scope rules, approval gat
 
 ## Quick start
 
+The fastest path is the install script in non-interactive mode:
+
+```bash
+git clone https://github.com/BaaRai/ARTEX.git
+cd ARTEX
+./install.sh --auto
+```
+
+This generates `.env` (with a random `POSTGRES_PASSWORD` and `ARTEX_RUNNER_TOKEN`), builds all
+images, starts the stack, waits for the health endpoint, then prints the one-time setup token
+prominently and writes it to `.setup-token`.
+
+Open **http://localhost:8787**. On the first visit `/setup` asks for the setup token — paste it from
+`.setup-token` (or `cat .setup-token`), then choose your console password.
+
+```bash
+cat .setup-token
+```
+
+Or retrieve it from the container log at any time:
+
+```bash
+docker compose logs artex | grep "Setup token"
+```
+
+### Manual Docker Compose
+
 ```bash
 git clone https://github.com/BaaRai/ARTEX.git
 cd ARTEX
@@ -56,18 +83,6 @@ cp .env.example .env            # set POSTGRES_PASSWORD, ARTEX_RUNNER_TOKEN (and
 docker compose build artex artex-runner
 docker compose --profile build-only build artex-worker artex-egress-proxy
 docker compose up -d            # starts PostgreSQL, the panel and the runner
-```
-
-The `artex-worker` and `artex-egress-proxy` images are build-only services: the runner
-instantiates them per task from the Docker socket, and a plain `docker compose up -d --build`
-does not build them, so the first task of a fresh install would fail with
-`No such image: artex-egress-proxy:local` (#900).
-
-Open **http://localhost:8787**. On the first visit `/setup` asks for the one-time setup token
-printed at startup:
-
-```bash
-docker compose logs artex | grep "Setup token"
 ```
 
 > **On Docker Desktop for Windows or macOS**, add the Desktop overlay so agent isolation holds:

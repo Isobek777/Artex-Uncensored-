@@ -31,18 +31,24 @@ add it later in the UI.
 ```bash
 git clone https://github.com/BaaRai/ARTEX.git
 cd ARTEX
-./install.sh
+./install.sh --auto
 ```
 
-Choose **1) all-Docker**. The script creates `.env`, starts the stack and prints the URL. It can
-also install Docker on supported Linux distributions.
+The `--auto` flag runs non-interactively: it generates `POSTGRES_PASSWORD` and `ARTEX_RUNNER_TOKEN`, builds all images, starts the stack, waits for the health endpoint, then prints the one-time setup token prominently and writes it to `.setup-token`.
 
-Open <http://localhost:8787>. On the first visit, `/setup` asks for the one-time setup token printed
-at startup:
+Open <http://localhost:8787>. Paste the setup token at `/setup`, then choose your console password.
+
+```bash
+cat .setup-token
+```
+
+Or retrieve it from the container log at any time:
 
 ```bash
 docker compose logs artex | grep "Setup token"
 ```
+
+Choose **1) all-Docker** in interactive mode (without `--auto`). The script creates `.env`, starts the stack and prints the URL. It can also install Docker on supported Linux distributions.
 
 ## Option 2: Docker Compose manual
 

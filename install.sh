@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # ARTEX install script: 1) all-Docker  2) local build & run
+#   ./install.sh           interactive mode (current behaviour)
+#   ./install.sh --auto    non-interactive: auto-generates secrets, builds,
+#                          starts, waits for health, prints the setup token
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 
@@ -9,6 +12,18 @@ warn(){ printf '\033[33m[!]\033[0m %s\n' "$*"; }
 die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
+
+AUTO=0
+for arg in "$@"; do
+  case "$arg" in
+    --auto|-a) AUTO=1 ;;
+    --help|-h)
+      echo "Usage: $0 [--auto|-a] [--help|-h]"
+      echo "  --auto   non-interactive one-command launch"
+      exit 0
+      ;;
+  esac
+done
 
 # ── Build identity: keep .env and the binary in step with the checkout ─────────
 BUILD_VERSION="dev"
@@ -317,8 +332,14 @@ install_docker(){
   if [ ! -f .env ]; then
     cp .env.example .env 2>/dev/null || true
     local pw key
-    pw="$(ask 'Postgres password (press Enter to generate randomly)' "$(rand)")"
-    key="$(ask 'ANTHROPIC_API_KEY (may be empty, configure later in the UI)' '')"
+    if [ "$AUTO" = "1" ]; then
+      pw="$(rand)"
+      key=""
+      info "auto-generating POSTGRES_PASSWORD and ARTEX_RUNNER_TOKEN"
+    else
+      pw="$(ask 'Postgres password (press Enter to generate randomly)' "$(rand)")"
+      key="$(ask 'ANTHROPIC_API_KEY (may be empty, configure later in the UI)' '')"
+    fi
     sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(sed_repl "$pw")|" .env
     sed -i.bak "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=$(sed_repl "$key")|" .env
     rm -f .env.bak
@@ -335,8 +356,51 @@ install_docker(){
   "${COMPOSE_CMD[@]}" --profile build-only build artex-worker artex-egress-proxy
   info "starting..."
   "${COMPOSE_CMD[@]}" up -d
-  ok "started → http://localhost:8787"
+  info "started → http://localhost:8787"
   info "view logs: ${COMPOSE_CMD[*]} logs -f artex"
+
+  if [ "$AUTO" = "1" ]; then
+    wait_for_health
+    print_setup_token
+  fi
+}
+
+# wait_for_health polls /api/health until the panel answers, then returns.
+wait_for_health(){
+  local tried=0
+  info "waiting for ARTEX to become healthy on http://localhost:8787/api/health ..."
+  while [ "$tried" -lt 60 ]; do
+    if curl -fsS http://127.0.0.1:8787/api/health >/dev/null 2>&1; then
+      ok "ARTEX is healthy"
+      return 0
+    fi
+    tried=$((tried + 1))
+    sleep 2
+  done
+  warn "ARTEX did not become healthy in 2 minutes; check ${COMPOSE_CMD[*]} logs artex"
+  return 0
+}
+
+# print_setup_token extracts the one-time setup token from the artex container log
+# and prints it prominently, then also writes it to .setup-token for easy retrieval.
+print_setup_token(){
+  local token
+  token="$("${COMPOSE_CMD[@]}" logs artex 2>&1 | grep -oE 'Setup token for the /setup page: [0-9a-f]+' | tail -1 | awk '{print $NF}')"
+  if [ -z "$token" ]; then
+    warn "could not extract setup token from logs; run '${COMPOSE_CMD[*]} logs artex | grep \"Setup token\"' manually"
+    return 0
+  fi
+  printf '%s\n' "$token" > .setup-token
+  chmod 600 .setup-token 2>/dev/null || true
+  echo
+  echo "================================================================================"
+  echo "  ARTEX IS READY"
+  echo "  Open:        http://localhost:8787"
+  echo "  Setup token: $token"
+  echo "  Token file:  .setup-token  (cat .setup-token to re-read it)"
+  echo "  Step:        paste the token at /setup, then set your login password"
+  echo "================================================================================"
+  echo
 }
 
 # ── 2) Local build & run ──────────────────────────────
@@ -413,8 +477,13 @@ echo "  ARTEX Install"
 echo "  1) All-Docker install"
 echo "  2) Run locally (go build)"
 echo "=============================="
-case "$(ask 'Choose' 1)" in
-  1) install_docker ;;
-  2) install_local ;;
-  *) die "invalid choice" ;;
-esac
+
+if [ "$AUTO" = "1" ]; then
+  install_docker
+else
+  case "$(ask 'Choose' 1)" in
+    1) install_docker ;;
+    2) install_local ;;
+    *) die "invalid choice" ;;
+  esac
+fi
