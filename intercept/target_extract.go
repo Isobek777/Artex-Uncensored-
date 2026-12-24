@@ -60,6 +60,7 @@ var noTargetTools = strSet(
 	"ffuf_fuzz", "dalfox_xss", "sqlmap_sqli", "nuclei_scan", "zap_scan",
 	"netexec_ad", "bloodhound_adgraph", "prowler_cloud",
 	"exploit_synth", "impacket_ad", "pacu_cloud", "cloudfox_cloud",
+	"angr_binary", "aflpp_fuzz", "pwntools_binary", "mobsf_mobile", "frida_mobile",
 )
 
 // ExtractTargets returns the network targets a tool call declares in its

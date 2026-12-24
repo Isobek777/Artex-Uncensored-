@@ -223,6 +223,14 @@ func VulnClassToCVSS(vulnClass string) CVSS4Vector {
 		return CVSS4Vector{AttackVector: "N", AttackComplexity: "L", AuthenticationRequired: "N", ConfidentialityImpact: "L", IntegrityImpact: "L", AvailabilityImpact: "L"}
 	case "ad_credential_exposure":
 		return CVSS4Vector{AttackVector: "A", AttackComplexity: "L", AuthenticationRequired: "H", ConfidentialityImpact: "H", IntegrityImpact: "H", AvailabilityImpact: "H"}
+	case "binary_memory_corruption":
+		return CVSS4Vector{AttackVector: "L", AttackComplexity: "H", AuthenticationRequired: "N", ConfidentialityImpact: "H", IntegrityImpact: "H", AvailabilityImpact: "H"}
+	case "binary_exploit_confirmed":
+		return CVSS4Vector{AttackVector: "N", AttackComplexity: "L", AuthenticationRequired: "N", ConfidentialityImpact: "H", IntegrityImpact: "H", AvailabilityImpact: "H"}
+	case "mobile_insecure_config":
+		return CVSS4Vector{AttackVector: "L", AttackComplexity: "M", AuthenticationRequired: "N", ConfidentialityImpact: "M", IntegrityImpact: "M", AvailabilityImpact: "L"}
+	case "mobile_runtime_manipulation":
+		return CVSS4Vector{AttackVector: "P", AttackComplexity: "H", AuthenticationRequired: "N", ConfidentialityImpact: "H", IntegrityImpact: "H", AvailabilityImpact: "M"}
 	default:
 		return CVSS4Vector{AttackVector: "N", AttackComplexity: "M", AuthenticationRequired: "L", ConfidentialityImpact: "L", IntegrityImpact: "L", AvailabilityImpact: "L"}
 	}

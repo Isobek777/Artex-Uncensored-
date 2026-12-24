@@ -678,6 +678,10 @@ const plannerCoverageTmpl = `
 - cloud_enumeration → cloudfox_cloud, prowler_cloud
 - cloud_exploitation → pacu_cloud
 - exploit_confirmation → exploit_synth (pull PoC from trickest/nomi-sec, adapt, confirm against target)
+- binary_memory_corruption → angr_binary (symbolic execution), aflpp_fuzz (coverage-guided fuzzing), pwntools_binary (ROP/shellcode exploits)
+- binary_exploit_confirmed → pwntools_binary (exploit development)
+- mobile_insecure_config → mobsf_mobile (static APK/IPA analysis)
+- mobile_runtime_manipulation → frida_mobile (dynamic instrumentation)
 
 **Dispatch rule**: for each open frontier cell, dispatch exactly one adapter intent targeting that cell's surface with the matched adapter. After the adapter returns, persist results (facts → record_fact, assets → insert_assets, findings → report_finding) and record_coverage for that cell's surface/risk_area/vector/actor. Never dispatch the same adapter twice for the same surface+risk_area cell in one round. Always prefer the adapter matched to the risk_area over generic Bash probing; adapters run through the intercept gate, return structured Facts/Assets/Findings, and their output seeds the coverage frontier.`
 
