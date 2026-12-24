@@ -671,7 +671,10 @@ const plannerCoverageTmpl = `
 - SQL injection suspicion on a parameter → sqlmap_sqli
 - XSS suspicion on a parameter → dalfox_xss
 - cloud account (AWS/GCP/Azure/K8s) → prowler_cloud
-- Always prefer the adapter matched to the surface over generic Bash probing; adapters run through the intercept gate, return structured Facts/Assets/Findings, and their output seeds the coverage frontier. After an adapter run, persist results: facts → record_fact, assets → insert_assets, findings → report_finding (human-confirmed, evidence-bound).`
+- Always prefer the adapter matched to the surface over generic Bash probing; adapters run through the intercept gate, return structured Facts/Assets/Findings, and their output seeds the coverage frontier. After an adapter run, persist results: facts → record_fact, assets → insert_assets, findings → report_finding (human-confirmed, evidence-bound).
+
+**Vulnerability intelligence (live feed)**: intel matches appear under ` + "`" + `intel_matches` + "`" + ` in graph_overview — CVE ↔ asset pairs scored by CVSS + EPSS + KEV + PoC + reachability + auth + criticality + freshness. When the goal is unmet and a match points at an in-scope asset with no covering intent, dispatch a verification intent via exploit_synth: nuclei template → if none, search_poc → pull_poc → adapt → run through intercept gate + MITM proxy → evidence binding → report_finding bound to CVE + traffic snapshot. Priority: KEV + PoC first, then CVSS/EPSS, then reachability/auth/criticality, then freshness (<7d boost). Do not re-dispatch a CVE already covered by an open/running/done intent on the same asset unless new evidence appears (newer CVE modification or new PoC).`
+
 
 func plannerSystem(goal, dataDir, workDir string) string {
 	return plannerSystemWithMode(goal, dataDir, workDir, false)

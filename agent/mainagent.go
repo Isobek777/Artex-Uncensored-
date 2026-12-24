@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/Autumn-27/artex/db"
+	"log/slog"
+	"time"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
@@ -196,25 +198,46 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	}
 	enableNoa(&opts, m.noaEnabledFn, m.workDir, noaSession, noaWarn(noaSession))
 	ctx = attachSideCapture(ctx, &opts)
-	s := newSession(opts)
-	defer s.Close()
-	// reload the prior conversation from the transcript so the agent has context
-	// across turns (each Chat is a fresh session; without this it can't see earlier
-	// messages). First turn: no file yet → Resume loads nothing and proceeds.
-	// A corrupt or unreadable transcript stops the turn before any model or tool call.
-	if m.tx != nil {
-		if err := resumeSession(s, opts.SessionID); err != nil {
-			return "", err
+	// Resilient run: transient provider/network errors retry with backoff so a
+	// single blip doesn't kill the chat turn. Corrupt transcripts fall back to a
+	// fresh session instead of aborting.
+	const maxAttempts = 3
+	backoff := time.Second
+	var text string
+	var err error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		s := newSession(opts)
+
+		if m.tx != nil {
+			if err := resumeSession(s, opts.SessionID); err != nil {
+				slog.Warn("main agent transcript resume failed, starting fresh",
+					"task", taskID, "seg", mainSeg, "attempt", attempt, "err", err)
+				s = newSession(opts)
+			}
+		}
+		// C2: this session is fresh each turn; re-unlock skill-gated MCPs from prior
+		// Skill() calls in the reloaded history so revealed tools stay callable.
+		seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
+		text, _, err = captureRunSession(ctx, s, message, func(r db.Activity) {
+			if emit != nil {
+				r.Worker = "mainagent"
+				emit(r)
+			}
+		})
+		s.Close()
+		if err == nil || ctx.Err() != nil {
+			break
+		}
+		if attempt < maxAttempts {
+			slog.Warn("main agent chat attempt failed, retrying",
+				"task", taskID, "seg", mainSeg, "attempt", attempt, "err", err)
+			select {
+			case <-ctx.Done():
+				break
+			case <-time.After(backoff):
+				backoff *= 2
+			}
 		}
 	}
-	// C2: this session is fresh each turn; re-unlock skill-gated MCPs from prior
-	// Skill() calls in the reloaded history so revealed tools stay callable.
-	seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
-	text, _, err := captureRunSession(ctx, s, message, func(r db.Activity) {
-		if emit != nil {
-			r.Worker = "mainagent"
-			emit(r)
-		}
-	})
 	return text, err
 }

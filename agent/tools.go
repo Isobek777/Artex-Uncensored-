@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/intel"
 	"github.com/Autumn-27/artex/intercept"
 	acperm "github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
@@ -191,6 +192,9 @@ type ToolSet struct {
 	// enrich, if set, receives async auto-completion triggers (DNS resolve for a
 	// domain, HTTP probe for a site). nil = no engine enrichment.
 	enrich EnrichTrigger
+	// intelMatchLister, if set, provides scored CVE↔asset matches for the
+	// graph_overview intel_matches field. nil = field omitted.
+	intelMatchLister intel.MatchLister
 	// notify, if set, wakes the task's planner after a graph change that should be
 	// re-planned promptly (currently: a new hint). nil = no wake (the hint is still
 	// stored and read on the next round triggered by other events). debounced.
@@ -349,8 +353,10 @@ func (t *ToolSet) AddHintTool() actool.CoreTool            { return t.addHint() 
 func (t *ToolSet) SetGoalsTool() actool.CoreTool           { return t.setGoals() }
 func (t *ToolSet) SetConstraintsTool() actool.CoreTool     { return t.setConstraints() }
 
-// SetEnrich wires the async enrichment engine (DNS/HTTP auto-completion).
-func (t *ToolSet) SetEnrich(e EnrichTrigger) { t.enrich = e }
+// SetIntelMatchLister wires the intel match lister so graph_overview can surface
+// scored CVE↔asset matches. nil = field omitted.
+func (t *ToolSet) SetIntelMatchLister(l intel.MatchLister) { t.intelMatchLister = l }
+
 
 // SetOwnerNode sets the exploration node that writes anchor to (worker: its
 // intent node; planner/main: the begin root). Assets created/referenced while
@@ -881,6 +887,26 @@ func (t *ToolSet) graphOverviewDataFor(ctx context.Context, planning bool) map[s
 	}
 	if leases := t.statefulLeaseOverview(); len(leases) > 0 {
 		out["mutation_leases"] = leases
+	}
+	// intel_matches: scored CVE↔asset pairs from the vuln-intel layer.
+	if t.intelMatchLister != nil && t.taskID > 0 {
+		if ms, err := t.intelMatchLister.ListMatches(t.taskID, 25); err == nil && len(ms) > 0 {
+			list := make([]map[string]any, 0, len(ms))
+			for _, m := range ms {
+				list = append(list, map[string]any{
+					"cve_id":       m.Feed.CveID,
+					"asset_id":     m.AssetID,
+					"score":        m.Score,
+					"reason":       m.Reason,
+					"match_on":     m.MatchOn,
+					"severity":     m.Feed.Severity,
+					"kev":          m.Feed.KEV,
+					"poc":          m.Feed.PoC,
+					"version_range": m.Feed.VersionRanges,
+				})
+			}
+			out["intel_matches"] = list
+		}
 	}
 	return out
 }
@@ -3157,3 +3183,6 @@ func (t *ToolSet) waitForLease() actool.CoreTool {
 			return jsonResult(res)
 		})
 }
+
+// SetEnrich wires the async enrichment engine (DNS/HTTP auto-completion).
+func (t *ToolSet) SetEnrich(e EnrichTrigger) { t.enrich = e }

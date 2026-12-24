@@ -928,47 +928,60 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	noaSession := WorkerSessionID(ts.ID(), intent.ID)
 	enableNoa(&opts, w.noaEnabledFn, w.workDir, noaSession, noaWarn(noaSession))
 	ctx = attachSideCapture(ctx, &opts)
-	s := newSession(opts)
-	defer s.Close() // release the session's background-task manager (temp dir + processes)
 
-	// Resume prior conversation if this intent was paused/blocked/exhausted and is
-	// being re-run. The transcript ID is deterministic per intent, so if a prior
-	// session exists the worker continues from where it left off instead of
-	// restarting from scratch.
-	alreadyRecorded := false
-	if w.tx != nil {
-		// A corrupt or unreadable transcript stops the run before any model or tool
-		// call. No terminal reason: the engine marks the intent blocked without the
-		// model_error reruns, which would only fail the same way again.
-		if err := resumeSession(s, opts.SessionID); err != nil {
-			return "", tsx.Writes(), err
+	// Resilient run: transient provider/network errors retry with backoff so a
+	// single blip doesn't kill the worker. Corrupt transcripts fall back to a
+	// fresh session instead of aborting the whole intent.
+	const maxAttempts = 3
+	backoff := time.Second
+	var reason harness.TerminalReason
+	var rerr error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		s := newSession(opts)
+
+		alreadyRecorded := false
+		if w.tx != nil {
+			if err := resumeSession(s, opts.SessionID); err != nil {
+				slog.Warn("worker transcript resume failed, starting fresh",
+					"intent", intentID, "attempt", attempt, "err", err)
+				s = newSession(opts)
+			} else {
+				alreadyRecorded = requestID != "" && hasWorkerChatMessage(s.Messages(), requestID)
+				if len(s.Messages()) > 0 && message == "" {
+					seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
+					input = "Continue."
+				} else if len(s.Messages()) > 0 {
+					seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
+				}
+			}
 		}
-		alreadyRecorded = requestID != "" && hasWorkerChatMessage(s.Messages(), requestID)
-		if len(s.Messages()) > 0 && message == "" {
-			seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
-			input = "Continue."
-		} else if len(s.Messages()) > 0 {
-			seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
+		if message != "" {
+			if alreadyRecorded {
+				input = "Continue executing the new intent entered in the previous human conversation. Do not repeat actions already completed."
+			} else if len(s.Messages()) > 0 {
+				input = workerChatMarker(requestID) + "\n[New intent entered via human conversation]\n" + message +
+					"\n\nExecute this human input immediately; after completing it, decide from the context whether the original task needs to continue."
+			} else {
+				input += "\n\n" + workerChatMarker(requestID) + "\n[New intent entered via human conversation]\n" + message +
+					"\n\nExecute this human input first."
+			}
+		}
+
+		_, reason, rerr = captureRunSession(ctx, s, input, emitWrap)
+		s.Close()
+		if rerr == nil || ctx.Err() != nil {
+			break
+		}
+		if attempt < maxAttempts {
+			slog.Warn("worker run attempt failed, retrying",
+				"intent", intentID, "attempt", attempt, "err", rerr)
+			select {
+			case <-ctx.Done():
+				break
+			case <-time.After(backoff):
+				backoff *= 2
+			}
 		}
 	}
-	if message != "" {
-		if alreadyRecorded {
-			input = "Continue executing the new intent entered in the previous human conversation. Do not repeat actions already completed."
-		} else if len(s.Messages()) > 0 {
-			input = workerChatMarker(requestID) + "\n[New intent entered via human conversation]\n" + message +
-				"\n\nExecute this human input immediately; after completing it, decide from the context whether the original task needs to continue."
-		} else {
-			input += "\n\n" + workerChatMarker(requestID) + "\n[New intent entered via human conversation]\n" + message +
-				"\n\nExecute this human input first."
-		}
-	}
-
-	// Budgets + settlement are owned by the SDK (MaxTurns/MaxDuration + Settlement):
-	// on hit it runs a wrap-up turn and finishes with ReasonMaxTurns/ReasonTimeout.
-	// MaxDuration now interrupts an in-flight tool at the wall-clock deadline and
-	// enters the wrap-up phase on the live ctx, so a run whose tool overran the budget
-	// still settles (no external hard-timeout backstop needed). ctx itself carries only
-	// pause / planner kill / shutdown, which the engine distinguishes and re-queues/stops.
-	_, reason, err := captureRunSession(ctx, s, input, emitWrap)
-	return reason, tsx.Writes(), err
+	return reason, tsx.Writes(), rerr
 }
