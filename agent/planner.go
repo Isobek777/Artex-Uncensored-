@@ -666,11 +666,12 @@ const plannerCoverageTmpl = `
 - live hosts without endpoints → httpx_probe (HTTP fingerprint), then katana_crawl (endpoint discovery)
 - endpoints without parameter testing → ffuf_fuzz (content/parameter fuzzing) or nuclei_scan (template vuln scan)
 - open ports without service context → naabu_ports (port scan with banners)
-- internal network / AD surface → netexec_ad (SMB/LDAP/WinRM/MSSQL), bloodhound_adgraph (AD graph import)
+- internal network / AD surface → netexec_ad (SMB/LDAP/WinRM/MSSQL), bloodhound_adgraph (AD graph import), impacket_ad (Impacket scripts: smbexec/wmiexec/secretsdump/kerberoast)
 - web surface needing deep active scan → zap_scan (ZAP spider + active scan)
 - SQL injection suspicion on a parameter → sqlmap_sqli
 - XSS suspicion on a parameter → dalfox_xss
-- cloud account (AWS/GCP/Azure/K8s) → prowler_cloud
+- cloud account (AWS/GCP/Azure/K8s) → prowler_cloud (compliance audit), pacu_cloud (exploitation modules), cloudfox_cloud (enumeration)
+- confirmed vulnerability needing exploit PoC → exploit_synth (pull PoC from trickest/nomi-sec, adapt, confirm against target)
 - Always prefer the adapter matched to the surface over generic Bash probing; adapters run through the intercept gate, return structured Facts/Assets/Findings, and their output seeds the coverage frontier. After an adapter run, persist results: facts → record_fact, assets → insert_assets, findings → report_finding (human-confirmed, evidence-bound).`
 
 func plannerSystem(goal, dataDir, workDir string) string {

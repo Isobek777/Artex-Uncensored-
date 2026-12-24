@@ -59,6 +59,7 @@ var noTargetTools = strSet(
 	"subfinder_scan", "httpx_probe", "katana_crawl", "naabu_ports",
 	"ffuf_fuzz", "dalfox_xss", "sqlmap_sqli", "nuclei_scan", "zap_scan",
 	"netexec_ad", "bloodhound_adgraph", "prowler_cloud",
+	"exploit_synth", "impacket_ad", "pacu_cloud", "cloudfox_cloud",
 )
 
 // ExtractTargets returns the network targets a tool call declares in its
