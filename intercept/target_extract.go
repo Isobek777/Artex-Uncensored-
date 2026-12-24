@@ -53,6 +53,12 @@ var noTargetTools = strSet(
 	"Compress",
 	// recorded traffic
 	"traffic_search", "traffic_get", "traffic_blob", "traffic_messages", "diff_identity", "traffic_surface", "traffic_object_flow", "traffic_blind_diff", "traffic_ai_surface", "traffic_signals",
+	// OSS tool adapters: they take a declared target parameter (validated by
+	// scope/gate at execution time); their input should not be scanned for
+	// incidental URLs the way domain-tool input is.
+	"subfinder_scan", "httpx_probe", "katana_crawl", "naabu_ports",
+	"ffuf_fuzz", "dalfox_xss", "sqlmap_sqli", "nuclei_scan", "zap_scan",
+	"netexec_ad", "bloodhound_adgraph", "prowler_cloud",
 )
 
 // ExtractTargets returns the network targets a tool call declares in its

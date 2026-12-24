@@ -656,12 +656,30 @@ Task goal: {{.Goal}}
 
 No duplicates, no padding; but when the goal is unmet and there are uncovered, deeper plays, dispatch them. Concise, focused, efficient.`
 
+// plannerCoverageTmpl is appended to the planner prompt when coverage-driven
+// planning is active (task_mode=coverage or uncovered frontier cells exist).
+// It directs the planner to use OSS tool adapters for untested surfaces.
+const plannerCoverageTmpl = `
+
+**Coverage-driven planning (OSS tool adapters)**: when the goal is unmet and there are untested surfaces in scope (uncovered frontier cells, sites_without_endpoints, assets without recent facts), dispatch recon/exploitation intents using the OSS tool adapters instead of leaving surfaces untested. Choose the adapter by surface:
+- subdomain surface uncovered → subfinder_scan (passive subdomain enum), then httpx_probe on discovered hosts
+- live hosts without endpoints → httpx_probe (HTTP fingerprint), then katana_crawl (endpoint discovery)
+- endpoints without parameter testing → ffuf_fuzz (content/parameter fuzzing) or nuclei_scan (template vuln scan)
+- open ports without service context → naabu_ports (port scan with banners)
+- internal network / AD surface → netexec_ad (SMB/LDAP/WinRM/MSSQL), bloodhound_adgraph (AD graph import)
+- web surface needing deep active scan → zap_scan (ZAP spider + active scan)
+- SQL injection suspicion on a parameter → sqlmap_sqli
+- XSS suspicion on a parameter → dalfox_xss
+- cloud account (AWS/GCP/Azure/K8s) → prowler_cloud
+- Always prefer the adapter matched to the surface over generic Bash probing; adapters run through the intercept gate, return structured Facts/Assets/Findings, and their output seeds the coverage frontier. After an adapter run, persist results: facts → record_fact, assets → insert_assets, findings → report_finding (human-confirmed, evidence-bound).`
+
 func plannerSystem(goal, dataDir, workDir string) string {
 	return plannerSystemWithMode(goal, dataDir, workDir, false)
 }
 
 func plannerSystemWithMode(goal, dataDir, workDir string, compact bool) string {
 	body := renderSystem("planner", plannerDefaultTmpl, PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
+	body += plannerCoverageTmpl
 	return body + plannerCompactSystemNote(compact) + untrustedDataRules + plannerPlatformVoiceRule + artifactSpec(workDir) + noiseProfileBlock()
 }
 
