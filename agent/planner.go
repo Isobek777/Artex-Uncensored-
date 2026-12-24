@@ -661,18 +661,25 @@ No duplicates, no padding; but when the goal is unmet and there are uncovered, d
 // It directs the planner to use OSS tool adapters for untested surfaces.
 const plannerCoverageTmpl = `
 
-**Coverage-driven planning (OSS tool adapters)**: when the goal is unmet and there are untested surfaces in scope (uncovered frontier cells, sites_without_endpoints, assets without recent facts), dispatch recon/exploitation intents using the OSS tool adapters instead of leaving surfaces untested. Choose the adapter by surface:
-- subdomain surface uncovered → subfinder_scan (passive subdomain enum), then httpx_probe on discovered hosts
-- live hosts without endpoints → httpx_probe (HTTP fingerprint), then katana_crawl (endpoint discovery)
-- endpoints without parameter testing → ffuf_fuzz (content/parameter fuzzing) or nuclei_scan (template vuln scan)
-- open ports without service context → naabu_ports (port scan with banners)
-- internal network / AD surface → netexec_ad (SMB/LDAP/WinRM/MSSQL), bloodhound_adgraph (AD graph import), impacket_ad (Impacket scripts: smbexec/wmiexec/secretsdump/kerberoast)
-- web surface needing deep active scan → zap_scan (ZAP spider + active scan)
-- SQL injection suspicion on a parameter → sqlmap_sqli
-- XSS suspicion on a parameter → dalfox_xss
-- cloud account (AWS/GCP/Azure/K8s) → prowler_cloud (compliance audit), pacu_cloud (exploitation modules), cloudfox_cloud (enumeration)
-- confirmed vulnerability needing exploit PoC → exploit_synth (pull PoC from trickest/nomi-sec, adapt, confirm against target)
-- Always prefer the adapter matched to the surface over generic Bash probing; adapters run through the intercept gate, return structured Facts/Assets/Findings, and their output seeds the coverage frontier. After an adapter run, persist results: facts → record_fact, assets → insert_assets, findings → report_finding (human-confirmed, evidence-bound).`
+**Coverage-driven planning (OSS tool adapters)**: when the goal is unmet and there are untested surfaces in scope (uncovered frontier cells, sites_without_endpoints, assets without recent facts), dispatch recon/exploitation intents using the OSS tool adapters instead of leaving surfaces untested. Read the open frontier cells from the coverage block (surface, risk_area, vector, actor) and match each cell to the adapter below by its risk_area:
+
+**risk_area → adapter mapping**:
+- route_discovery, subdomain_asset → subfinder_scan (passive subdomain enum), then httpx_probe on discovered hosts
+- port_service → naabu_ports (port scan with banners)
+- route_discovery (HTTP), js_static_secrets → httpx_probe (HTTP fingerprint), then katana_crawl (endpoint discovery)
+- injection → sqlmap_sqli (parameter SQL injection), or nuclei_scan (template scan)
+- idor_bola, authn_authz, privilege_escalation, csrf_cors → dalfox_xss (XSS) or nuclei_scan (template scan)
+- ssrf, ssti, xxE, deserialization, command_injection → nuclei_scan (template scan), then exploit_synth if a PoC is available
+- misconfiguration (web) → zap_scan (ZAP spider + active scan), ffuf_fuzz (content/parameter fuzzing)
+- misconfiguration (cloud) → prowler_cloud (compliance audit), cloudfox_cloud (enumeration)
+- authn_bypass, session_mgmt → dalfox_xss, nuclei_scan
+- business_logic → nuclei_scan, zap_scan
+- ad_credential_exposure, ad_graph → impacket_ad (smbexec/wmiexec/secretsdump/kerberoast), netexec_ad (SMB/LDAP/WinRM/MSSQL), bloodhound_adgraph (AD graph import)
+- cloud_enumeration → cloudfox_cloud, prowler_cloud
+- cloud_exploitation → pacu_cloud
+- exploit_confirmation → exploit_synth (pull PoC from trickest/nomi-sec, adapt, confirm against target)
+
+**Dispatch rule**: for each open frontier cell, dispatch exactly one adapter intent targeting that cell's surface with the matched adapter. After the adapter returns, persist results (facts → record_fact, assets → insert_assets, findings → report_finding) and record_coverage for that cell's surface/risk_area/vector/actor. Never dispatch the same adapter twice for the same surface+risk_area cell in one round. Always prefer the adapter matched to the risk_area over generic Bash probing; adapters run through the intercept gate, return structured Facts/Assets/Findings, and their output seeds the coverage frontier.`
 
 func plannerSystem(goal, dataDir, workDir string) string {
 	return plannerSystemWithMode(goal, dataDir, workDir, false)
