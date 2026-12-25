@@ -219,13 +219,13 @@ function fmtDateTime(unix?: number): string {
 }
 
 const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
-  { value: "created", label: t("Created") },
-  { value: "queued", label: t("Queued") },
-  { value: "running", label: t("Running") },
-  { value: "paused", label: t("Paused") },
-  { value: "done", label: t("Completed") },
-  { value: "failed", label: t("Failed") },
-  { value: "timeout", label: t("Timed out") },
+  { value: "created", label: t("Yangi") },
+  { value: "queued", label: t("Kutilmoqda") },
+  { value: "running", label: t("Ishlayapti") },
+  { value: "paused", label: t("To'xtatildi") },
+  { value: "done", label: t("Bajarildi") },
+  { value: "failed", label: t("Xato") },
+  { value: "timeout", label: t("Vaqt tugadi") },
 ];
 
 // Select does not accept an empty-string value, so "no category" in the filter, the create form, and the bulk move
@@ -797,7 +797,7 @@ export default function TasksPage() {
               <div className="relative w-full sm:max-w-xs">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder={t("Search description / goal / ID")}
+                  placeholder={t("Ishning tavsifi, maqsadi yoki ID si")}
                   value={query}
                   onChange={(e) => dispatch({ type: "filtersChanged", patch: { query: e.target.value } })}
                   className="pl-8"
@@ -806,7 +806,7 @@ export default function TasksPage() {
                   <button
                     type="button"
                     onClick={() => dispatch({ type: "filtersChanged", patch: { query: "" } })}
-                    aria-label={t("Clear search")}
+                    aria-label={t("Qidiruvni tozalash")}
                     className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     <XIcon className="size-4" />
@@ -818,11 +818,11 @@ export default function TasksPage() {
                 onValueChange={(v) => dispatch({ type: "filtersChanged", patch: { status: v as TaskStatus | "all" } })}
               >
                 <SelectTrigger className="w-36">
-                  <SelectValue placeholder={t("Status")} />
+                  <SelectValue placeholder={t("Holat")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">{t("All statuses")}</SelectItem>
+                    <SelectItem value="all">{t("Barcha holatlar")}</SelectItem>
                     {STATUS_OPTIONS.map((s) => (
                       <SelectItem key={s.value} value={s.value}>
                         {s.label}
@@ -836,12 +836,12 @@ export default function TasksPage() {
                 onValueChange={(category) => dispatch({ type: "filtersChanged", patch: { category } })}
               >
                 <SelectTrigger className="w-40">
-                  <SelectValue placeholder={t("Task category")} />
+                  <SelectValue placeholder={t("Ish turi")} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">{t("All categories")}</SelectItem>
-                    <SelectItem value={UNCATEGORIZED_VALUE}>{t("Uncategorized")}</SelectItem>
+                    <SelectItem value="all">{t("Barcha turlarda")}</SelectItem>
+                    <SelectItem value={UNCATEGORIZED_VALUE}>{t("Tur belgilanmagan")}</SelectItem>
                     {categories.map((category) => (
                       <SelectItem key={category.id} value={String(category.id)}>
                         {category.name}
@@ -851,7 +851,7 @@ export default function TasksPage() {
                 </SelectContent>
               </Select>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {t("{shown}/{total} tasks", { shown: filtered.length, total: tasks.length })}
+                {t("{shown}/{total} ish", { shown: filtered.length, total: tasks.length })}
               </span>
               {selectedIds.size > 0 && (
                 <>
@@ -896,8 +896,7 @@ export default function TasksPage() {
                       trigger={
                         <Button size="sm" variant="outline">
                           <ArchiveIcon data-icon="inline-start" />
-                          {t("Archive {count}", { count: archivableTaskIDs.length })}
-                        </Button>
+                          {t("Archive {count}", { count: archivableTaskIDs.length })}                        </Button>
                       }
                     />
                   )}
@@ -926,12 +925,13 @@ export default function TasksPage() {
             </div>
 
             {tasks.length === 0 ? (
-              <div className="mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-muted-foreground text-sm lg:mx-6">
-                {t('No tasks yet. Click "New task" at the top right to start.')}
+              <div className="mx-4 flex flex-col items-center justify-center rounded-lg border border-dashed py-20 text-muted-foreground text-sm lg:mx-6">
+                <div className="text-muted-foreground mb-2">{t("Hali ish yo'q")}</div>
+                <div className="text-[10px] text-muted-foreground/70">{t("Yangi ish yaratish uchun \"Yangi ish\" tugmasini bosing.")}</div>
               </div>
             ) : filtered.length === 0 ? (
               <div className="mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-muted-foreground text-sm lg:mx-6">
-                {t("No matching tasks.")}
+                {t("Ulgan ish topilmadi.")}
               </div>
             ) : (
               <Table className="**:data-[slot='table-cell']:px-4 **:data-[slot='table-head']:px-4">
@@ -952,24 +952,26 @@ export default function TasksPage() {
                       className="font-mono"
                       onSort={sortTasksBy}
                     />
-                    <TableHead>{t("Name")}</TableHead>
-                    <TableHead>{t("Description")}</TableHead>
-                    <TableHead>{t("Goal")}</TableHead>
+                    <TableHead>{t("Nomi")}</TableHead>
+                    <TableHead>{t("Tavsif")}</TableHead>
+                    <TableHead>{t("Maqsad")}</TableHead>
                     <SortableTaskHead
                       field="status"
-                      label={t("Status")}
+                      label={t("Holat")}
                       activeField={sortField}
                       direction={sortDirection}
                       onSort={sortTasksBy}
                     />
-                    <TableHead className="text-center">{t("Goal progress")}</TableHead>
-                    <TableHead className="text-center" title={t("Critical / High / Medium / Low")}>
-                      {t("Findings")} <span className="font-normal text-muted-foreground">{t("C/H/M/L")}</span>
+                    <TableHead className="text-center" title={t("Necha maqsad bajarilgan")}>{t("Maqsad bosiq")}</TableHead>
+                    <TableHead className="text-center" title={t("Kritik / Baland / O'rta / Past darajada muammo")}>
+                      {t("Muammolar")} <span className="font-normal text-muted-foreground">{t("K/B/O/P")}</span>
                     </TableHead>
-                    <TableHead className="text-center">{t("Running workers")}</TableHead>
+                    <TableHead className="text-center" title={t("Hozir bajarilayotgan ishlar soni")}>
+                      {t("Jarayonda")}
+                    </TableHead>
                     <SortableTaskHead
                       field="created"
-                      label={t("Created at")}
+                      label={t("Yaratilgan")}
                       activeField={sortField}
                       direction={sortDirection}
                       align="right"
@@ -977,15 +979,17 @@ export default function TasksPage() {
                     />
                     <SortableTaskHead
                       field="duration"
-                      label={t("Duration")}
+                      label={t("Davomiylik")}
                       activeField={sortField}
                       direction={sortDirection}
                       align="right"
                       onSort={sortTasksBy}
                     />
-                    <TableHead className="text-right">{t("Token")}</TableHead>
+                    <TableHead className="text-right" title={t("AI modelidan foydalangan so'zlar soni")}>
+                      {t("AI")}
+                    </TableHead>
                     <TableHead className="sticky right-0 z-10 bg-card text-right shadow-[-1px_0_0_0_hsl(var(--border))]">
-                      {t("Actions")}
+                      {t("Amallar")}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1126,8 +1130,8 @@ function ConcurrencySettingsDialog() {
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => dispatch({ type: "openChanged", open: nextOpen })}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="ml-auto" aria-label={t("Task concurrency settings")}>
-          <SlidersHorizontalIcon /> {t("Concurrency")}
+        <Button size="sm" variant="outline" className="ml-auto" aria-label={t("Ishlar chegarasi")}>
+          <SlidersHorizontalIcon /> {t("Ishlar chegarasi")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -1221,7 +1225,7 @@ const TaskRow = React.memo(function TaskRow({
         <div className="flex max-w-xs items-center gap-2">
           <TaskNameEditor task={task} onRename={onRename} />
           {task.active && <StarIcon className="size-4 shrink-0 fill-amber-400 text-amber-400" />}
-          {taskIsPinned(task) && <PinIcon className="size-4 shrink-0 text-primary" aria-label={t("Pinned")} />}
+          {taskIsPinned(task) && <PinIcon className="size-4 shrink-0 text-primary" aria-label={t("Saqlangan")} />}
         </div>
       </TableCell>
       <TableCell className="max-w-40 text-muted-foreground">
@@ -1290,7 +1294,7 @@ const TaskRow = React.memo(function TaskRow({
         className="whitespace-nowrap text-right text-xs tabular-nums"
         title={
           task.tokens
-            ? t("Input {input} · Cache {cache} · Output {output}", {
+            ? t("Kirilgan {input} · Kechelon {cache} · Chiquvchi {output}", {
                 input: task.tokens.input_tokens,
                 cache: task.tokens.cache_read_tokens,
                 output: task.tokens.output_tokens,
@@ -1300,11 +1304,11 @@ const TaskRow = React.memo(function TaskRow({
       >
         {task.tokens ? (
           <span className="text-muted-foreground">
-            {t("In")} <span className="text-foreground">{formatTokens(task.tokens.input_tokens)}</span>
+            {t("Kirilgan")} <span className="text-foreground">{formatTokens(task.tokens.input_tokens)}</span>
             {" · "}
-            {t("Cache")} <span className="text-foreground">{formatTokens(task.tokens.cache_read_tokens)}</span>
+            {t("Kechelon")} <span className="text-foreground">{formatTokens(task.tokens.cache_read_tokens)}</span>
             {" · "}
-            {t("Out")} <span className="text-foreground">{formatTokens(task.tokens.output_tokens)}</span>
+            {t("Chiquvchi")} <span className="text-foreground">{formatTokens(task.tokens.output_tokens)}</span>
           </span>
         ) : (
           "—"
@@ -1415,7 +1419,7 @@ function TaskNameEditor({ task, onRename }: { task: Task; onRename: (task: Task,
         size="icon-xs"
         className="shrink-0 opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
         aria-label={t("Rename task #{id}", { id: task.id })}
-        title={t("Rename")}
+        title={t("Nomini o'zgartirish")}
         onClick={() => {
           setName(task.name ?? "");
           setEditing(true);
@@ -1444,7 +1448,7 @@ function TaskPinAction({ task, onTogglePinned }: { task: Task; onTogglePinned: (
       size="icon"
       disabled={pinning}
       aria-label={pinned ? t("Unpin task #{id}", { id: task.id }) : t("Pin task #{id}", { id: task.id })}
-      title={pinned ? t("Unpin") : t("Pin")}
+      title={pinned ? t("Saqlanmagan") : t("Saqlash")}
       onClick={async () => {
         setPinning(true);
         try {

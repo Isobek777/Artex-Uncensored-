@@ -2949,6 +2949,36 @@ func (t *Traffic) gcBlobs() error {
 	return nil
 }
 
+// BlobStats counts content-addressed blob files and their total size under
+// _blobs/sha256 — the same tree gcBlobs prunes, so it includes blobs that are
+// no longer referenced by any exchange. A missing directory reports zero rather
+// than an error so a fresh install shows an empty store.
+func (t *Traffic) BlobStats() (count int64, bytes int64, err error) {
+	root := filepath.Join(t.dir, "_blobs", "sha256")
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if !strings.HasSuffix(d.Name(), ".bin") {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		count++
+		bytes += info.Size()
+		return nil
+	})
+	return
+}
+
 // legacyBlobRefs adds hashes referenced by pre-SQLite exchanges, whose bodies are
 // still .http files on disk holding "@blob sha256:<hex>" pointers. Without this
 // the first collection after the upgrade would delete blobs that history still

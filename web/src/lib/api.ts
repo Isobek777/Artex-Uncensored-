@@ -1763,4 +1763,10 @@ export const api = {
   // ledger, exact per call, covering per-agent bindings / pooling / interrupted spend).
   tokensByModel: (task: string) =>
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
+  // Budget state of this task (remaining tokens/turns, wrap-up reserve, dispatch flags).
+  // Returns configured=false when no ARTEX_*_BUDGET_* env vars are set.
+  taskBudget: (task: string) =>
+    get<{ configured: boolean; task_tokens: number; task_turns: number; remaining_tokens: number; remaining_turns: number; spent_tokens: number; spent_turns: number; margin_tokens: number; margin_turns: number; at_margin: boolean; dispatch: boolean; plan: boolean; hard_exhausted: boolean }>(
+      `/tasks/${encodeURIComponent(task)}/budget`,
+    ),
 };

@@ -4,6 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -100,5 +104,105 @@ func TestTrafficRetentionSettingsAndPrune(t *testing.T) {
 	}
 	if w := request("POST", "/api/traffic/retention/run", ""); w.Code != 400 {
 		t.Fatalf("POST retention/run with retention off: HTTP %d %s, want 400", w.Code, w.Body.String())
+	}
+}
+
+func readRetentionStats(t *testing.T, s *Server, request func(string, string, string) *httptest.ResponseRecorder) retentionStats {
+	t.Helper()
+	w := request("GET", "/api/traffic/retention/stats", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/traffic/retention/stats: HTTP %d %s", w.Code, w.Body.String())
+	}
+	var st retentionStats
+	if err := json.Unmarshal(w.Body.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// The stats payload is stable with no traffic and no sweep, then gains
+// exchange counts, timestamps, blob figures and the last sweep result as
+// traffic and sweeps accumulate. Bound finding evidence is never part of it.
+func TestTrafficRetentionStats(t *testing.T) {
+	s, _, request := trafficEvidenceServer(t)
+	pg := s.m.PG()
+	t.Cleanup(func() { pg.Exec(`DELETE FROM settings WHERE key='traffic_retention_days'`) })
+
+	st := readRetentionStats(t, s, request)
+	if st.Enabled || st.RetentionDays != 0 || st.ExchangeCount != 0 {
+		t.Fatalf("default stats: %+v", st)
+	}
+	if st.LastSweep != nil {
+		t.Fatalf("expected no sweep yet, got %+v", st.LastSweep)
+	}
+
+	if w := request("PUT", "/api/settings", `{"traffic_retention_days":30}`); w.Code != 200 {
+		t.Fatalf("PUT traffic_retention_days=30: HTTP %d %s", w.Code, w.Body.String())
+	}
+
+	seedServerEvidenceFlow(t, s, "stats-old", []byte("old"))
+	if _, err := s.m.traffic.DB().Exec(`INSERT INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+		"stats-new", time.Now().Unix(), "new.example.com", "GET", "/", "http://new.example.com/", 200, "text/plain", 0, 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	// one content-addressed blob file, unrelated to any exchange row
+	blobName := strings.Repeat("c", 64) + ".bin"
+	if err := os.MkdirAll(filepath.Join(s.m.dir, "traffic", "_blobs", "sha256", "ab"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.m.dir, "traffic", "_blobs", "sha256", "ab", blobName),
+		[]byte(strings.Repeat("spilled body payload", 500)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	st = readRetentionStats(t, s, request)
+	if st.ExchangeCount != 2 {
+		t.Fatalf("exchange_count = %d, want 2", st.ExchangeCount)
+	}
+	if st.OldestTS == 0 || st.NewestTS == 0 || st.NewestTS < st.OldestTS {
+		t.Fatalf("timestamps stale: oldest=%d newest=%d", st.OldestTS, st.NewestTS)
+	}
+	if st.BlobCount != 1 || st.BlobBytes == 0 {
+		t.Fatalf("blob stats: count=%d bytes=%d", st.BlobCount, st.BlobBytes)
+	}
+
+	w := request("POST", "/api/traffic/retention/run", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("POST retention/run: HTTP %d %s", w.Code, w.Body.String())
+	}
+	st = readRetentionStats(t, s, request)
+	if st.LastSweep == nil || st.LastSweep.ExchangesDeleted != 1 || st.LastSweep.Days != 30 {
+		t.Fatalf("last sweep: %+v", st.LastSweep)
+	}
+}
+
+// While one sweep is in flight the hourly try-lock coalesces: a second sweep is
+// skipped and does not touch the recorded last sweep.
+func TestTrafficRetentionSweepCoalescing(t *testing.T) {
+	s, _, request := trafficEvidenceServer(t)
+	pg := s.m.PG()
+	t.Cleanup(func() { pg.Exec(`DELETE FROM settings WHERE key='traffic_retention_days'`) })
+
+	if w := request("PUT", "/api/settings", `{"traffic_retention_days":30}`); w.Code != 200 {
+		t.Fatalf("PUT traffic_retention_days=30: HTTP %d %s", w.Code, w.Body.String())
+	}
+	seedServerEvidenceFlow(t, s, "coal-old", []byte("old"))
+
+	// Hold the sweep lock exactly like a sweep already in flight.
+	s.retentionSweepMu.Lock()
+	defer s.retentionSweepMu.Unlock()
+
+	s.sweepTrafficRetention(time.Now())
+	if s.lastRetentionSweep.Load() != nil {
+		t.Fatalf("skipped sweep must not replace the recorded last sweep")
+	}
+
+	// The skipped sweep must not have deleted anything.
+	var n int
+	if err := s.m.traffic.DB().QueryRow(`SELECT COUNT(*) FROM exchanges WHERE id=?`, "coal-old").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("coalescing deleted the seeded exchange: count=%d", n)
 	}
 }

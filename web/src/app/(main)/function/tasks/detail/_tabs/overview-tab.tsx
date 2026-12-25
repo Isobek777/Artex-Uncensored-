@@ -174,6 +174,33 @@ export function OverviewTab({ taskId }: { taskId: string }) {
     }
   }, [taskId]);
 
+  // Task run budget (ARTEX_TASK_BUDGET_* / ARTEX_INTENT_BUDGET_* env vars).
+  // Undefined when no budget is configured; the card stays hidden in that case.
+  const [budget, setBudget] = React.useState<{
+    configured: boolean;
+    task_tokens: number;
+    task_turns: number;
+    remaining_tokens: number;
+    remaining_turns: number;
+    spent_tokens: number;
+    spent_turns: number;
+    margin_tokens: number;
+    margin_turns: number;
+    at_margin: boolean;
+    dispatch: boolean;
+    plan: boolean;
+    hard_exhausted: boolean;
+  } | null>(null);
+
+  const loadBudget = React.useCallback(async () => {
+    try {
+      const resp = await api.taskBudget(taskId);
+      setBudget(resp);
+    } catch {
+      // Ignore: without budget config the endpoint returns configured=false
+    }
+  }, [taskId]);
+
   const addGoal = async () => {
     const text = goalText.trim();
     if (!text) return;
@@ -409,11 +436,13 @@ export function OverviewTab({ taskId }: { taskId: string }) {
     void load();
     void loadScope();
     void loadTokens();
+    void loadBudget();
     void loadGoals();
     void loadConstraints();
     const stopPolling = setVisibleInterval(() => {
       void load();
       void loadTokens();
+      void loadBudget();
       void loadGoals();
       void loadConstraints();
     }, 3000);
@@ -421,7 +450,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
       cancelled = true;
       stopPolling();
     };
-  }, [taskId, loadScope, loadTokens, loadGoals, loadConstraints]);
+  }, [taskId, loadScope, loadTokens, loadBudget, loadGoals, loadConstraints]);
 
   const running = intents.filter((i) => i.state === "running");
   const open = intents.filter((i) => i.state === "open");
@@ -1069,6 +1098,93 @@ export function OverviewTab({ taskId }: { taskId: string }) {
           )}
         </CardContent>
       </Card>
+      {/* Task run budget: remaining tokens/turns vs budget, wrap-up reserve, dispatch/planner gates. Rendered only when budget env vars are set. */}
+      {budget != null && budget.configured && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between py-4">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CoinsIcon className="size-4 text-amber-500" /> {t("Task run budget")}
+            </CardTitle>
+            {budget.hard_exhausted ? (
+              <Badge variant="destructive" className="text-xs">
+                {t("Hard exhausted")}
+              </Badge>
+            ) : budget.at_margin ? (
+              <Badge variant="outline" className="text-xs">
+                {t("At margin")}
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="text-xs">
+                {t("Active")}
+              </Badge>
+            )}
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Task tokens")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.task_tokens >= 0 ? budget.task_tokens.toLocaleString(intlLocale) : t("∞")}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Task turns")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.task_turns >= 0 ? budget.task_turns.toLocaleString(intlLocale) : t("∞")}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Remaining tokens")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.remaining_tokens >= 0 ? budget.remaining_tokens.toLocaleString(intlLocale) : t("∞")}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Remaining turns")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.remaining_turns >= 0 ? budget.remaining_turns.toLocaleString(intlLocale) : t("∞")}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Spent tokens")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.spent_tokens.toLocaleString(intlLocale)}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Spent turns")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.spent_turns.toLocaleString(intlLocale)}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Wrap-up reserve tokens")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.margin_tokens >= 0 ? budget.margin_tokens.toLocaleString(intlLocale) : t("∞")}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="text-xs font-medium text-muted-foreground">{t("Wrap-up reserve turns")}</div>
+              <div className="text-sm tabular-nums font-semibold">
+                {budget.margin_turns >= 0 ? budget.margin_turns.toLocaleString(intlLocale) : t("∞")}
+              </div>
+            </div>
+          </CardContent>
+          <CardContent className="mt-4 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{t("Dispatch (new worker may start)")}</span>
+              <span className={`rounded px-2 py-0.5 ${budget.dispatch ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/50" : "bg-muted/50 text-muted-foreground"}`}>
+                {budget.dispatch ? t("Yes") : t("No")}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{t("Planner round allowed")}</span>
+              <span className={`rounded px-2 py-0.5 ${budget.plan ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/50" : "bg-muted/50 text-muted-foreground"}`}>
+                {budget.plan ? t("Yes") : t("No")}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       {/* Test scope: coverage denominator (only approved entries grant egress); can be edited manually. */}
       <Card>
         <CardHeader>

@@ -34,35 +34,31 @@ interface StatusMeta {
 }
 
 const intent: Record<string, StatusMeta> = {
-  open: { label: t("Open"), tone: "slate" },
-  running: { label: t("Running"), tone: "blue" },
-  paused: { label: t("Paused"), tone: "amber" },
-  done: { label: t("Completed"), tone: "green" },
-  // blocked = model/API/network failures exhausted the retries; this intent barely explored anything (not an interception).
-  blocked: { label: t("Error"), tone: "red" },
-  // exhausted = the step/time budget cut the run short midway, only partial results written back (not "direction exhausted").
-  exhausted: { label: t("Budget exhausted"), tone: "violet" },
-  // stopped = legacy soft-deleted state (kept for historical data).
-  stopped: { label: t("Stopped"), tone: "slate" },
-  // deleted = the user soft-deleted this intent (nodes and lineage kept; see delete_reason for the reason).
-  deleted: { label: t("Deleted"), tone: "slate" },
+  open: { label: t("Ochiq"), tone: "slate" },
+  running: { label: t("Ishlayapti"), tone: "blue" },
+  paused: { label: t("To'xtatildi"), tone: "amber" },
+  done: { label: t("Bajarildi"), tone: "green" },
+  blocked: { label: t("Xato"), tone: "red" },
+  exhausted: { label: t("Budget tugadi"), tone: "violet" },
+  stopped: { label: t("To'xtatilgan"), tone: "slate" },
+  deleted: { label: t("O'chirilgan"), tone: "slate" },
 };
 
 const task: Record<string, StatusMeta> = {
-  created: { label: t("Created"), tone: "slate" },
-  queued: { label: t("Queued"), tone: "amber" },
-  running: { label: t("Running"), tone: "blue" },
-  paused: { label: t("Paused"), tone: "amber" },
-  done: { label: t("Completed"), tone: "green" },
-  failed: { label: t("Failed"), tone: "red" },
-  timeout: { label: t("Timed out"), tone: "amber" },
+  created: { label: t("Yangi"), tone: "slate" },
+  queued: { label: t("Kutilmoqda"), tone: "amber" },
+  running: { label: t("Ishlayapti"), tone: "blue" },
+  paused: { label: t("To'xtatildi"), tone: "amber" },
+  done: { label: t("Bajarildi"), tone: "green" },
+  failed: { label: t("Xato"), tone: "red" },
+  timeout: { label: t("Vaqt tugadi"), tone: "amber" },
 };
 
 const severity: Record<string, StatusMeta> = {
-  critical: { label: t("Critical"), tone: "rose" },
-  high: { label: t("High"), tone: "red" },
-  medium: { label: t("Medium"), tone: "amber" },
-  low: { label: t("Low"), tone: "slate" },
+  critical: { label: t("Kritik"), tone: "rose" },
+  high: { label: t("Baland"), tone: "red" },
+  medium: { label: t("O'rta"), tone: "amber" },
+  low: { label: t("Past"), tone: "slate" },
 };
 
 const finding: Record<string, StatusMeta> = {
@@ -78,10 +74,10 @@ const finding: Record<string, StatusMeta> = {
 };
 
 const engine: Record<string, StatusMeta> = {
-  exploring: { label: t("Exploring"), tone: "blue" },
-  paused: { label: t("Paused"), tone: "amber" },
-  stalled: { label: t("Stalled"), tone: "red" },
-  idle: { label: t("Idle"), tone: "neutral" },
+  exploring: { label: t("Izlayapti"), tone: "blue" },
+  paused: { label: t("To'xtatildi"), tone: "amber" },
+  stalled: { label: t("To'qilib qolgan"), tone: "red" },
+  idle: { label: t("Bo'sh"), tone: "neutral" },
 };
 
 const goal: Record<string, StatusMeta> = {

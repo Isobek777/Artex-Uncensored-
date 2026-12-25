@@ -94,6 +94,28 @@ func (s *Server) pgTokenByModel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"models": models})
 }
 
+// pgTaskLLMSpend returns one task's LLM metering total (tokens, turns,
+// per-worker and per-model breakdowns, estimated EUR cost) from the always-on
+// llm_usage ledger. It is observability only: no provider behavior or prompt
+// text changes, and spend matches the ledger exactly.
+func (s *Server) pgTaskLLMSpend(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	pg := s.m.PG()
+	if pg == nil {
+		writeJSON(w, 200, &db.LLMSpendDetail{TaskID: id})
+		return
+	}
+	detail, err := pg.TaskLLMSpendDetail(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if detail == nil {
+		detail = &db.LLMSpendDetail{TaskID: id}
+	}
+	writeJSON(w, 200, detail)
+}
+
 // pgUsageStats returns global llm_usage aggregates for the dashboard's "new" token
 // view: per-profile totals (all-time) + per-(profile, day) buckets for the daily
 // chart. Sourced from the always-on metering ledger, so it is accurate across

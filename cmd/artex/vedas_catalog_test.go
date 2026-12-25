@@ -14,7 +14,7 @@ func TestVEDASOptionsRequireCatalogRoot(t *testing.T) {
 	if os.Getenv("ARTEX_TEST_VEDAS_OPTION") == "1" {
 		flag.CommandLine = flag.NewFlagSet("artex", flag.ContinueOnError)
 		os.Args = []string{"artex", os.Getenv("ARTEX_TEST_VEDAS_ARG")}
-		os.Exit(run())
+		os.Exit(runServer(os.Args[1:]))
 	}
 	for _, option := range []string{
 		"-vedas-revision=1234567890123456789012345678901234567890",
@@ -39,7 +39,7 @@ func TestVEDASModeRejectsConflictingCLIModes(t *testing.T) {
 	if os.Getenv("ARTEX_TEST_VEDAS_CONFLICT") == "1" {
 		flag.CommandLine = flag.NewFlagSet("artex", flag.ContinueOnError)
 		os.Args = append([]string{"artex"}, strings.Split(os.Getenv("ARTEX_TEST_VEDAS_ARGS"), "\x1f")...)
-		os.Exit(run())
+		os.Exit(runServer(os.Args[1:]))
 	}
 	root := t.TempDir()
 	for _, tc := range []struct {

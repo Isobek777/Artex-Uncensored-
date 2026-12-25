@@ -82,6 +82,9 @@ type sharedBrowserConfig struct {
 	// ask_operator hold keeps the browser before expiring automatically.
 	// Zero defaults to DefaultSharedBrowserLockTimeout (15m).
 	OperatorLockTimeout time.Duration
+	// AutoSolve enables automatic CAPTCHA/TOTP solving. nil disables it and the
+	// operator handoff is the only path.
+	AutoSolve *autoSolveConfig
 	// Now overrides the clock in tests; nil uses time.Now.
 	Now func() time.Time
 }
@@ -166,12 +169,16 @@ type sharedBrowser struct {
 	lease         sbLease
 	acks          map[string]time.Time // holder → time of its last ask_operator call
 	captcha       map[string]sbCaptcha // target id → detected human check
+	auto          *autoSolveConfig     // nil disables automatic CAPTCHA/2FA solving
+	autoFail      map[string]string    // targetID → page URL where auto-solve last failed
 }
 
 func newSharedBrowser(parent context.Context, cfg sharedBrowserConfig) *sharedBrowser {
 	return &sharedBrowser{
 		parent:   parent,
 		cfg:      cfg,
+		auto:     cfg.AutoSolve,
+		autoFail: map[string]string{},
 		pages:    map[string]*sbPage{},
 		sessions: map[string]string{},
 		subs:     map[chan []byte]struct{}{},
@@ -1160,20 +1167,53 @@ func (b *sharedBrowser) AgentGate(ctx context.Context, holder, label, tool strin
 	if browserToolIsReadOnly(tool) {
 		return ""
 	}
-	kind, url, since := b.captchaFor(ctx)
-	if kind == "" {
+	if b.auto == nil {
+		// Unchanged default path: CAPTCHA scanner only, operator handoff.
+		kind, url, since := b.captchaFor(ctx)
+		if kind == "" {
+			return ""
+		}
+		b.mu.Lock()
+		acked := b.acks[holder]
+		b.mu.Unlock()
+		if !acked.IsZero() && acked.After(since) {
+			return "" // the operator was asked after the check appeared
+		}
+		return humanHandoff(kind, url)
+	}
+	// Auto-solve path: CAPTCHA or 2FA, attempt automatic solving, then hand off.
+	targetID, kind, pageURL := b.needsHuman(ctx)
+	if targetID == "" {
 		return ""
 	}
 	b.mu.Lock()
-	acked := b.acks[holder]
+	failedHref := b.autoFail[targetID]
 	b.mu.Unlock()
-	if !acked.IsZero() && acked.After(since) {
-		return "" // the operator was asked after the check appeared
+	if failedHref != pageURL {
+		var solved bool
+		if kind == "2FA" {
+			solved = b.autoSolveTotp(ctx, targetID)
+		} else {
+			solved = b.autoSolveCaptcha(ctx, targetID, kind)
+		}
+		if solved {
+			return ""
+		}
+		b.mu.Lock()
+		b.autoFail[targetID] = pageURL
+		b.mu.Unlock()
 	}
+	return humanHandoff(kind, pageURL)
+}
+
+// humanHandoff is the refusal text shown when a page needs a human and the agent
+// was not auto-solved. It tells the model to use ask_operator on the shared
+// browser.
+func humanHandoff(kind, pageURL string) string {
 	return fmt.Sprintf("A human check (%s) is on the page %s. Do not try to solve, click through or bypass it. "+
 		"Call ask_operator now with a short question such as \"Please solve the %s in the shared browser (Function → Browser), then reply 'done'\" "+
 		"and attach a browser screenshot. The operator completes it in the same browser you are driving; after their reply, take a new snapshot and continue. "+
-		"Reading tools (snapshot, screenshot, console, network) still work.", kind, url, kind)
+		"Reading tools (snapshot, screenshot, console, network) still work.", kind, pageURL, kind)
 }
 
 // AgentDone releases the lease of a finished agent run.

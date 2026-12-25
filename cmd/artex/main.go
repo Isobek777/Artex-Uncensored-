@@ -1,6 +1,16 @@
-// Command artex runs the ARTEX backend: the dual PostgreSQL graph stores,
-// the event-driven exploration engine, and the JSON HTTP API consumed by the
-// shadcn/ui frontend.
+// Command artex runs the ARTEX backend and exposes a Hermess-style CLI.
+//
+// Usage:
+//
+//	artex                     # banner + help, then starts the backend server
+//	artex server [flags]      # run the backend HTTP/API server (default behavior)
+//	artex model [list]        # list LLM profiles from the database
+//	artex config [get|set]    # read/write config.json values
+//	artex setup               # interactive setup wizard
+//	artex doctor              # diagnose configuration and connectivity
+//	artex tools               # list available agent tools
+//	artex --version | -v      # print version and exit
+//	artex --help | -h         # print help and exit
 package main
 
 import (
@@ -9,7 +19,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/Autumn-27/artex/internal/clihelp"
 	"io"
 	"log"
 	"log/slog"
@@ -18,6 +27,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -27,6 +37,9 @@ import (
 	"github.com/Autumn-27/artex/config"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/egress"
+	"github.com/Autumn-27/artex/internal/captcha"
+	"github.com/Autumn-27/artex/internal/clihelp"
+	"github.com/Autumn-27/artex/internal/totp"
 	"github.com/Autumn-27/artex/internal/vedascatalog"
 	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/artex/server"
@@ -88,21 +101,36 @@ func printBanner(addr string) {
 		version, runtime.GOOS, runtime.GOARCH, runtime.Version(), addr)
 }
 
-// main maps run's result onto the process exit code. The body lives in a
-// function that can *return* rather than os.Exit, so its own defers still run.
-func main() {
-	// Started as the Bash shim or as an MCP drop command: drop the identity and exec
-	// the real program. It returns only for an ordinary start.
-	server.RunExecShimIfRequested(os.Args)
-	// Before any listener or child exists: keep the secrets out of /proc/<pid>/environ.
-	server.SealProcessEnv()
-	os.Exit(run())
+// printHelp writes the Hermess-style help text to stdout.
+func printHelp() {
+	fmt.Print(banner)
+	fmt.Println(clihelp.T("  AI autonomous penetration testing system", "  Sistem pengujian penetrasi otonom berbasis AI"))
+	fmt.Println()
+	fmt.Println(clihelp.T("Usage:", "Penggunaan:"))
+	fmt.Println("  artex                     " + clihelp.T("banner + help, then start the backend server", "banner + yordam, keyin backend serverni ishga tushirish"))
+	fmt.Println("  artex server [flags]      " + clihelp.T("run the backend HTTP/API server", "backend HTTP/API serverni ishga tushirish"))
+	fmt.Println("  artex model [list]        " + clihelp.T("list LLM profiles from the database", "LLM profil ro'yxatini ma'lumotlar bazasidan ko'rsatish"))
+	fmt.Println("  artex config [get|set]    " + clihelp.T("read/write config.json values", "config.json qiymatlarini o'qish/ozgartirish"))
+	fmt.Println("  artex setup               " + clihelp.T("interactive setup wizard", "interaktiv sozlash barchasi"))
+	fmt.Println("  artex doctor              " + clihelp.T("diagnose configuration and connectivity", "sozlanish va ulanishni tekshirish"))
+	fmt.Println("  artex tools               " + clihelp.T("list available agent tools", "mavjud agen vositalar ro'yxatini ko'rsatish"))
+	fmt.Println("  artex totp <add|list|remove|code> " + clihelp.T("manage TOTP secrets for automatic 2FA", "avtomatik 2FA uchun TOTP maxflorlarini boshqarish"))
+	fmt.Println("  artex --version | -v      " + clihelp.T("print version and exit", "versiyani chiqib ketish"))
+	fmt.Println("  artex --help | -h         " + clihelp.T("print help and exit", "yordamni chiqib ketish"))
+	fmt.Println()
+	fmt.Println(clihelp.T("Examples:", "Misollar:"))
+	fmt.Println("  artex server -addr=0.0.0.0:8787")
+	fmt.Println("  artex model list")
+	fmt.Println("  artex config get database.dsn")
+	fmt.Println("  artex setup")
+	fmt.Println("  artex doctor")
+	fmt.Println()
 }
 
 // flagWasSet reports whether the operator passed the named flag.
-func flagWasSet(name string) bool {
+func flagWasSet(fs *flag.FlagSet, name string) bool {
 	set := false
-	flag.Visit(func(f *flag.Flag) {
+	fs.Visit(func(f *flag.Flag) {
 		if f.Name == name {
 			set = true
 		}
@@ -110,39 +138,71 @@ func flagWasSet(name string) bool {
 	return set
 }
 
-func run() int {
-	var (
-		addr    = flag.String("addr", "127.0.0.1:8787", clihelp.T("HTTP listen address", "alamat HTTP untuk mendengarkan"))
-		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), clihelp.T("runtime data directory: traffic index, task files, transcripts (default: data/ next to the executable)", "direktori data runtime: indeks trafik, berkas tugas, transkrip (default: data/ di samping executable)"))
-		proxy   = flag.String("proxy", "127.0.0.1:8788", clihelp.T("traffic recording proxy address (empty to disable)", "alamat proxy perekam trafik (kosongkan untuk menonaktifkan)"))
-		// Identity of every agent process (Bash, the shell, custom tools, MCP stdio).
-		// A negative uid turns the drop off; 0 (root) is refused.
-		execUID = flag.Int("exec-uid", server.DefaultExecUID, clihelp.T("uid that agent processes run as (Bash, shell, custom tools, MCP stdio); -1 turns the drop off", "uid yang dipakai proses agen saat berjalan (Bash, shell, alat kustom, MCP stdio); -1 untuk menonaktifkan drop"))
-		execGID = flag.Int("exec-gid", server.DefaultExecGID, clihelp.T("gid that agent processes run as", "gid yang dipakai proses agen saat berjalan"))
-		// Opt-in shared Chromium for live view and operator take-over in the web UI.
-		// Disabled by default so each agent run keeps its own private headless browser.
-		sharedBrowser            = flag.Bool("shared-browser", envBool("ARTEX_SHARED_BROWSER", false), clihelp.T("opt-in: run a shared browser with live view and operator take-over in the web UI; default false gives each agent run a private headless browser (env ARTEX_SHARED_BROWSER)", "opt-in: menjalankan browser bersama dengan tampilan langsung dan pengambilalihan oleh operator di UI web; default false membuat setiap proses agen menggunakan browser headless privat (env ARTEX_SHARED_BROWSER)"))
-		sharedBrowserHeaded      = flag.Bool("shared-browser-headed", envBool("ARTEX_BROWSER_HEADED", false), clihelp.T("opt-in: launch the shared browser headed instead of headless so an operator can complete an interactive login; requires DISPLAY on the server host (env ARTEX_BROWSER_HEADED)", "opt-in: menjalankan browser bersama dalam mode headed, bukan headless, agar operator dapat menyelesaikan login interaktif; memerlukan DISPLAY di host server (env ARTEX_BROWSER_HEADED)"))
-		sharedBrowserLockTimeout = flag.Duration("shared-browser-lock-timeout", envDuration("ARTEX_SHARED_BROWSER_LOCK_TIMEOUT", server.DefaultSharedBrowserLockTimeout), clihelp.T("how long an idle operator take-over or ask_operator hold keeps the shared browser before automatically expiring (env ARTEX_SHARED_BROWSER_LOCK_TIMEOUT)", "berapa lama pengambilalihan operator saat idle atau penahanan ask_operator menahan browser bersama sebelum berakhir otomatis (env ARTEX_SHARED_BROWSER_LOCK_TIMEOUT)"))
-		// Development escape of the isolation self-test, off by default (prefer ARTEX_ALLOW_UNISOLATED=1).
-		devNoIsolation = flag.Bool(server.DevNoIsolationFlag, false, clihelp.T("DEVELOPMENT ONLY: start even when the agent isolation self-test fails (legacy alias for ARTEX_ALLOW_UNISOLATED=1); agent processes and file tools may then read the server's keys, config and database credentials", "KHUSUS PENGEMBANGAN: tetap mulai meskipun uji mandiri isolasi agen gagal (alias lama untuk ARTEX_ALLOW_UNISOLATED=1); proses agen dan alat berkas kemudian dapat membaca kunci server, konfigurasi, dan kredensial basis data"))
-		// Offline/atomic secret rotation helper invoked by scripts/rotate-secrets.sh.
-		rotateSecrets       = flag.Bool("rotate-secrets", false, clihelp.T("re-encrypt database secrets from -rotate-old-secret-file to -rotate-new-secret-file, invalidate active JWT sessions, and exit", "enkripsi ulang rahasia basis data dari -rotate-old-secret-file ke -rotate-new-secret-file, batalkan sesi JWT aktif, lalu keluar"))
-		rotateOldSecretFile = flag.String("rotate-old-secret-file", "", clihelp.T("path to current secret.key (used with -rotate-secrets)", "jalur ke secret.key saat ini (digunakan bersama -rotate-secrets)"))
-		rotateNewSecretFile = flag.String("rotate-new-secret-file", "", clihelp.T("path to staged new secret.key (used with -rotate-secrets)", "jalur ke secret.key baru yang disiapkan (digunakan bersama -rotate-secrets)"))
-		// Scope export for the optional egress-guard overlay, invoked by egress-guard/export-scope.sh.
-		exportEgressGuardScope = flag.Bool("export-egress-guard-scope", false, clihelp.T("print the operator-approved task scope in the form egress-guard/export-scope.sh reads, and exit", "cetak cakupan tugas yang disetujui operator dalam format yang dibaca egress-guard/export-scope.sh, lalu keluar"))
-		exportEgressGuardTasks = flag.String("export-egress-guard-tasks", "", clihelp.T("comma-separated task ids for -export-egress-guard-scope (default: every task that is not finished)", "ID tugas yang dipisahkan koma untuk -export-egress-guard-scope (default: semua tugas yang belum selesai)"))
-	)
-	vedasRoot := flag.String("vedas-catalog-root", "", clihelp.T("inspect an operator-staged VEDAS catalog under this absolute directory and exit", "periksa katalog VEDAS yang ditempatkan operator di direktori absolut ini, lalu keluar"))
-	vedasRevision := flag.String("vedas-revision", "", clihelp.T("full commit SHA of the staged VEDAS snapshot", "SHA commit lengkap dari snapshot VEDAS yang disiapkan"))
-	vedasQuery := flag.String("vedas-query", "", clihelp.T("optional VEDAS path or template ID substring", "substring opsional dari path VEDAS atau ID templat"))
-	vedasOffset := flag.Int("vedas-offset", 0, clihelp.T("VEDAS catalog page offset", "offset halaman katalog VEDAS"))
-	vedasLimit := flag.Int("vedas-limit", 50, clihelp.T("VEDAS catalog page size (maximum 100)", "ukuran halaman katalog VEDAS (maksimum 100)"))
-	flag.Parse()
+// envBool reads a boolean environment variable, or def when it is unset or not a
+// boolean.
+func envBool(name string, def bool) bool {
+	v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(name)))
+	if err != nil {
+		return def
+	}
+	return v
+}
 
-	vedasMode := flagWasSet("vedas-catalog-root") || flagWasSet("vedas-revision") ||
-		flagWasSet("vedas-query") || flagWasSet("vedas-offset") || flagWasSet("vedas-limit")
+// envDuration reads a Go duration environment variable (or integer seconds),
+// returning def when unset or invalid.
+func envDuration(name string, def time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return def
+	}
+	if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+		return d
+	}
+	if secs, err := strconv.Atoi(raw); err == nil && secs > 0 {
+		return time.Duration(secs) * time.Second
+	}
+	return def
+}
+
+// runServer contains the original main() body: parse server flags, open stores,
+// start the HTTP server, wait for shutdown. Returns an exit code.
+func runServer(args []string) int {
+	fs := flag.NewFlagSet("server", flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Println(clihelp.T("Usage: artex server [flags]", "Penggunaan: artex server [bayroqlar]"))
+		fs.PrintDefaults()
+	}
+
+	var (
+		addr                     = fs.String("addr", "127.0.0.1:8787", clihelp.T("HTTP listen address", "alamat HTTP untuk mendengarkan"))
+		dataDir                  = fs.String("data", filepath.Join(config.BaseDir(), "data"), clihelp.T("runtime data directory: traffic index, task files, transcripts (default: data/ next to the executable)", "direktori data runtime: indeks trafik, berkas tugas, transkrip (default: data/ di samping executable)"))
+		proxy                    = fs.String("proxy", "127.0.0.1:8788", clihelp.T("traffic recording proxy address (empty to disable)", "alamat proxy perekam trafik (kosongkan untuk menonaktifkan)"))
+		execUID                  = fs.Int("exec-uid", server.DefaultExecUID, clihelp.T("uid that agent processes run as (Bash, shell, custom tools, MCP stdio); -1 turns the drop off", "uid yang dipakai proses agen saat berjalan (Bash, shell, alat kustom, MCP stdio); -1 untuk menonaktifkan drop"))
+		execGID                  = fs.Int("exec-gid", server.DefaultExecGID, clihelp.T("gid that agent processes run as", "gid yang dipakai proses agen saat berjalan"))
+		sharedBrowser            = fs.Bool("shared-browser", envBool("ARTEX_SHARED_BROWSER", false), clihelp.T("opt-in: run a shared browser with live view and operator take-over in the web UI; default false gives each agent run a private headless browser (env ARTEX_SHARED_BROWSER)", "opt-in: menjalankan browser bersama dengan tampilan langsung dan pengambilalihan oleh operator di UI web; default false membuat setiap proses agen menggunakan browser headless privat (env ARTEX_SHARED_BROWSER)"))
+		sharedBrowserHeaded      = fs.Bool("shared-browser-headed", envBool("ARTEX_BROWSER_HEADED", false), clihelp.T("opt-in: launch the shared browser headed instead of headless so an operator can complete an interactive login; requires DISPLAY on the server host (env ARTEX_BROWSER_HEADED)", "opt-in: menjalankan browser bersama dalam mode headed, bukan headless, agar operator dapat menyelesaikan login interaktif; memerlukan DISPLAY di host server (env ARTEX_BROWSER_HEADED)"))
+		sharedBrowserLockTimeout = fs.Duration("shared-browser-lock-timeout", envDuration("ARTEX_SHARED_BROWSER_LOCK_TIMEOUT", server.DefaultSharedBrowserLockTimeout), clihelp.T("how long an idle operator take-over or ask_operator hold keeps the shared browser before automatically expiring (env ARTEX_SHARED_BROWSER_LOCK_TIMEOUT)", "berapa lama pengambilalihan operator saat idle atau penahanan ask_operator menahan browser bersama sebelum berakhir otomatis (env ARTEX_SHARED_BROWSER_LOCK_TIMEOUT)"))
+		devNoIsolation           = fs.Bool(server.DevNoIsolationFlag, false, clihelp.T("DEVELOPMENT ONLY: start even when the agent isolation self-test fails (legacy alias for ARTEX_ALLOW_UNISOLATED=1); agent processes and file tools may then read the server's keys, config and database credentials", "KHUSUS PENGEMBANGAN: tetap mulai meskipun uji mandiri isolasi agen gagal (alias lama untuk ARTEX_ALLOW_UNISOLATED=1); proses agen dan alat berkas kemudian dapat membaca kunci server, konfigurasi, dan kredensial basis data"))
+		rotateSecrets            = fs.Bool("rotate-secrets", false, clihelp.T("re-encrypt database secrets from -rotate-old-secret-file to -rotate-new-secret-file, invalidate active JWT sessions, and exit", "enkripsi ulang rahasia basis data dari -rotate-old-secret-file ke -rotate-new-secret-file, batalkan sesi JWT aktif, lalu keluar"))
+		rotateOldSecretFile      = fs.String("rotate-old-secret-file", "", clihelp.T("path to current secret.key (used with -rotate-secrets)", "jalur ke secret.key saat ini (digunakan bersama -rotate-secrets)"))
+		rotateNewSecretFile      = fs.String("rotate-new-secret-file", "", clihelp.T("path to staged new secret.key (used with -rotate-secrets)", "jalur ke secret.key baru yang disiapkan (digunakan bersama -rotate-secrets)"))
+		exportEgressGuardScope   = fs.Bool("export-egress-guard-scope", false, clihelp.T("print the operator-approved task scope in the form egress-guard/export-scope.sh reads, and exit", "cetak cakupan tugas yang disetujui operator dalam format yang dibaca egress-guard/export-scope.sh, lalu keluar"))
+		exportEgressGuardTasks   = fs.String("export-egress-guard-tasks", "", clihelp.T("comma-separated task ids for -export-egress-guard-scope (default: every task that is not finished)", "ID tugas yang dipisahkan koma untuk -export-egress-guard-scope (default: semua tugas yang belum selesai)"))
+	)
+	vedasRoot := fs.String("vedas-catalog-root", "", clihelp.T("inspect an operator-staged VEDAS catalog under this absolute directory and exit", "periksa katalog VEDAS yang ditempatkan operator di direktori absolut ini, lalu keluar"))
+	vedasRevision := fs.String("vedas-revision", "", clihelp.T("full commit SHA of the staged VEDAS snapshot", "SHA commit lengkap dari snapshot VEDAS yang disiapkan"))
+	vedasQuery := fs.String("vedas-query", "", clihelp.T("optional VEDAS path or template ID substring", "substring opsional dari path VEDAS atau ID templat"))
+	vedasOffset := fs.Int("vedas-offset", 0, clihelp.T("VEDAS catalog page offset", "offset halaman katalog VEDAS"))
+	vedasLimit := fs.Int("vedas-limit", 50, clihelp.T("VEDAS catalog page size (maximum 100)", "ukuran halaman katalog VEDAS (maksimum 100)"))
+
+	if err := fs.Parse(args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		fs.Usage()
+		return 2
+	}
+
+	vedasMode := flagWasSet(fs, "vedas-catalog-root") || flagWasSet(fs, "vedas-revision") ||
+		flagWasSet(fs, "vedas-query") || flagWasSet(fs, "vedas-offset") || flagWasSet(fs, "vedas-limit")
 	modeCount := 0
 	if vedasMode {
 		modeCount++
@@ -163,7 +223,7 @@ func run() int {
 	}
 
 	if vedasMode {
-		if !flagWasSet("vedas-catalog-root") {
+		if !flagWasSet(fs, "vedas-catalog-root") {
 			slog.Error("[vedas] catalog unavailable", "err", "-vedas-catalog-root is required")
 			return 1
 		}
@@ -185,21 +245,14 @@ func run() int {
 		return runExportEgressGuardScope(*exportEgressGuardTasks, os.Stdout)
 	}
 
-	// hand the build version and source revision to the server package so
-	// GET /api/health can report them to the frontend top bar.
 	server.BuildVersion = version
 	server.BuildCommit = revision
 
 	printBanner(*addr)
 
-	// capture backend logs into the in-memory sink (still to stderr) so the /logs
-	// page can show a live log stream. Do this first, to catch startup logs too.
 	server.StartLogCapture()
 
-	// Resolve every effective setting before starting the stores, then emit a
-	// single structured snapshot line. The old code logged the same facts in
-	// five scattered lines, which made a run hard to reproduce from logs.
-	cfgPath := config.Path() // absolute, so `go run`'s relative CWD is unambiguous
+	cfgPath := config.Path()
 	if abs, e := filepath.Abs(cfgPath); e == nil {
 		cfgPath = abs
 	}
@@ -214,9 +267,7 @@ func run() int {
 	if abs, e := filepath.Abs(skillDir); e == nil {
 		skillDir = abs
 	}
-	// JWT signing key directory (also holds secret.key, see server.NewManager).
 	keyDir := config.KeyDir()
-	// Proxies whose X-Forwarded-For the login rate limit reads; empty trusts none.
 	trusted, err := server.ParseTrustedProxies(os.Getenv("ARTEX_TRUSTED_PROXIES"))
 	if err != nil {
 		slog.Error("[config] invalid ARTEX_TRUSTED_PROXIES", "err", err)
@@ -227,9 +278,6 @@ func run() int {
 		trustedAddrs = append(trustedAddrs, p.String())
 	}
 
-	// NewManager resolves the DSN too, but does so internally. Calling
-	// PostgresDSN here is idempotent (no connection, no side effects) and lets
-	// the snapshot show the source and a redacted view even on a failed start.
 	dsn, dsnSource, dsnErr := config.PostgresDSN()
 	if dsnErr != nil {
 		dsn, dsnSource = "", "unavailable"
@@ -250,9 +298,7 @@ func run() int {
 		TrustedProxies:    trustedAddrs,
 	})
 
-	// Agent processes run as the executor identity, never as the server's root (see
-	// server/execpriv.go). An explicit option that cannot be applied stops the start.
-	priv, err := server.ResolveExecPrivilege(*execUID, *execGID, flagWasSet("exec-uid") || flagWasSet("exec-gid"))
+	priv, err := server.ResolveExecPrivilege(*execUID, *execGID, flagWasSet(fs, "exec-uid") || flagWasSet(fs, "exec-gid"))
 	if err != nil {
 		slog.Error("[config] resolve exec privilege failed", "err", err)
 		return 1
@@ -265,14 +311,7 @@ func run() int {
 		slog.Error("[config] install bash shim failed", "err", err)
 		return 1
 	}
-	// Tighten an existing key directory before running the isolation self-test:
-	// a host bind mount (typically 0755) masks the image's 0700.
-	// The transcripts and noa archives (whole conversations) too: Norma leaves
-	// them 0755/0644, readable by the executor.
 	keyLockErr := errors.Join(server.LockDownKeyDir(keyDir), server.LockDownCAKey(*dataDir), server.LockDownPrivateDataDirs(*dataDir))
-	// Before the stores open and any agent runs: check that the isolation above holds
-	// (server/isolation.go). Startup is fail-closed unless ARTEX_ALLOW_UNISOLATED=1
-	// (or -dev-insecure-no-isolation) is explicitly set.
 	selfTest := server.IsolationSelfTest(priv, server.IsolationTargets{
 		DataDir: *dataDir, KeyDir: keyDir, ConfigPath: cfgPath, SkillDir: skillDir, DSN: dsn,
 	})
@@ -291,8 +330,6 @@ func run() int {
 	ctx, shutdown := shutdownContext(sigCtx)
 	defer shutdown(agent.AbortShutdown)
 
-	// Trace export is opt-in through the standard OTEL_* variables; a broken
-	// telemetry setup must never stop the panel from starting.
 	shutdownTelemetry, err := telemetry.Init(ctx, version)
 	if err != nil {
 		slog.Error("[telemetry] init failed, continuing without trace export", "err", err)
@@ -306,8 +343,6 @@ func run() int {
 	}
 	defer mgr.Close()
 
-	// This log is a startup snapshot. The operator UI reads current posture through
-	// the authenticated API, so later task changes never rely on this old count.
 	postureCheck := server.SecurityPostureCheck{EgressMode: os.Getenv("EGRESS_MODE")}
 	postureCtx, cancelPostureRead := context.WithTimeout(ctx, 5*time.Second)
 	posture, postureErr := mgr.PG().GetTargetGatePosture(postureCtx)
@@ -341,9 +376,6 @@ func run() int {
 	}
 
 	srv := server.New(ctx, mgr, skillDir, *dataDir, keyDir, server.WithSecretScrub(), server.WithTrustedProxies(trusted), server.WithExecPrivilege(priv), server.WithIsolationStatus(isolation), server.WithSharedBrowser(*sharedBrowser), server.WithSharedBrowserHeaded(*sharedBrowserHeaded), server.WithSharedBrowserLockTimeout(*sharedBrowserLockTimeout), server.WithSandbox(sandboxClient, sandboxCfg.Mode))
-	// ReadTimeout bounds how long the request headers and body may take to arrive.
-	// It does not limit how long a handler runs, so an event stream stays open.
-	// WriteTimeout is left unset: a write deadline would cut that stream.
 	httpSrv := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),
@@ -359,13 +391,9 @@ func run() int {
 		}
 	}()
 
-	// Wait for a stop signal.
 	<-ctx.Done()
 
 	slog.Info("shutting down")
-	// Close the listener before draining. Otherwise a request accepted during
-	// the drain can start a detached run, and mgr.Close runs while that run
-	// is still writing.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	httpErr := httpSrv.Shutdown(shutdownCtx)
 	cancel()
@@ -378,11 +406,7 @@ func run() int {
 	if drainErr != nil {
 		slog.Error("task drain failed", "err", drainErr)
 	}
-	// The health writer flushes on ctx.Done(). Wait for it before the deferred
-	// store close, so the last cooling window is not written at a closed database.
 	srv.FlushLLMHealth()
-	// Flush spans after the drain, so calls made by tasks that finished during
-	// it are exported too.
 	telemetryCtx, telemetryCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := shutdownTelemetry(telemetryCtx); err != nil {
 		slog.Error("[telemetry] flush failed", "err", err)
@@ -394,9 +418,7 @@ func run() int {
 	return 0
 }
 
-// shutdownContext deliberately does not derive from signalCtx. If it did, the
-// parent's plain context.Canceled could win the race before AbortShutdown was
-// attached to the child, losing the diagnostic cause in every running Agent.
+// shutdownContext deliberately does not derive from signalCtx.
 func shutdownContext(signalCtx context.Context) (context.Context, context.CancelCauseFunc) {
 	ctx, shutdown := context.WithCancelCause(context.Background())
 	go func() {
@@ -409,59 +431,489 @@ func shutdownContext(signalCtx context.Context) (context.Context, context.Cancel
 	return ctx, shutdown
 }
 
-// envBool reads a boolean environment variable, or def when it is unset or not a
-// boolean.
-func envBool(name string, def bool) bool {
-	v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(name)))
-	if err != nil {
-		return def
+// runModel lists LLM profiles from the database.
+func runModel(args []string) int {
+	fs := flag.NewFlagSet("model", flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Println(clihelp.T("Usage: artex model [list]", "Penggunaan: artex model [ro'yxat]"))
+		fs.PrintDefaults()
 	}
-	return v
-}
-
-// runExportEgressGuardScope prints the egress-guard allowlist derived from the
-// operator-approved task scope. Nothing is written to out unless the whole
-// export succeeded, so a failed run cannot hand the caller a partial list.
-func runExportEgressGuardScope(tasksCSV string, out io.Writer) int {
-	var taskIDs []int64
-	for _, part := range strings.Split(tasksCSV, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		id, err := strconv.ParseInt(part, 10, 64)
-		if err != nil || id <= 0 {
-			slog.Error("[egress-guard-export] invalid task id in -export-egress-guard-tasks", "value", part)
-			return 2
-		}
-		taskIDs = append(taskIDs, id)
-	}
-	if strings.TrimSpace(tasksCSV) != "" && len(taskIDs) == 0 {
-		slog.Error("[egress-guard-export] -export-egress-guard-tasks names no task")
+	if err := fs.Parse(args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		fs.Usage()
 		return 2
 	}
+
 	dsn, _, err := config.PostgresDSN()
 	if err != nil {
-		slog.Error("[egress-guard-export] database DSN unavailable", "err", err)
+		slog.Error("[model] database DSN unavailable", "err", err)
 		return 1
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {
-		slog.Error("[egress-guard-export] open database failed", "err", err)
+		slog.Error("[model] open database failed", "err", err)
 		return 1
 	}
 	defer pg.Close()
 
-	scope, err := server.ExportEgressGuardScope(pg, taskIDs)
+	profiles, err := pg.ListProfiles()
 	if err != nil {
-		slog.Error("[egress-guard-export] export failed, nothing written", "err", err)
+		slog.Error("[model] list profiles failed", "err", err)
 		return 1
 	}
-	if err := scope.Render(out); err != nil {
-		slog.Error("[egress-guard-export] write failed", "err", err)
-		return 1
+
+	if len(profiles) == 0 {
+		fmt.Println(clihelp.T("No LLM profiles found.", "LLM profillari topilmadi."))
+		return 0
 	}
+
+	fmt.Printf(clihelp.T("LLM profiles (%d):\n", "LLM profillari (%d):\n"), len(profiles))
+	fmt.Println()
+	for _, p := range profiles {
+		def := ""
+		if p.IsDefault {
+			def = clihelp.T(" (default)", " (standart)")
+		}
+		fmt.Printf("  %s  %-20s  %-15s  %-30s%s\n",
+			i64s(p.ID), p.Format, p.Model, p.Name, def)
+	}
+	fmt.Println()
+	fmt.Println(clihelp.T("Use 'artex server' to start the backend with these profiles.", "Ushbu profillarga ega backendni ishga tushirish uchun 'artex server' ni ishga tushiring."))
 	return 0
+}
+
+// runConfig reads or writes config.json values.
+func runConfig(args []string) int {
+	if len(args) == 0 {
+		// Print the whole config
+		cfg, err := config.Load()
+		if err != nil {
+			slog.Error("[config] load failed", "err", err)
+			return 1
+		}
+		b, err := json.MarshalIndent(cfg, "", "  ")
+		if err != nil {
+			slog.Error("[config] marshal failed", "err", err)
+			return 1
+		}
+		fmt.Println(string(b))
+		return 0
+	}
+
+	cmd := args[0]
+	switch cmd {
+	case "get":
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, clihelp.T("Usage: artex config get <key>", "Penggunaan: artex config get <kalit>"))
+			return 2
+		}
+		return configGet(args[1])
+	case "set":
+		if len(args) < 3 {
+			fmt.Fprintln(os.Stderr, clihelp.T("Usage: artex config set <key> <value>", "Penggunaan: artex config set <kalit> <qiymat>"))
+			return 2
+		}
+		return configSet(args[1], args[2])
+	default:
+		fmt.Fprintf(os.Stderr, clihelp.T("unknown config subcommand: %s\n", "nomalum config alt-buyrug'i: %s\n"), cmd)
+		return 2
+	}
+}
+
+func configGet(key string) int {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("[config] load failed", "err", err)
+		return 1
+	}
+	// Navigate the config struct by dotted key (e.g. "database.dsn")
+	v, ok := navigateConfig(cfg, key)
+	if !ok {
+		fmt.Fprintf(os.Stderr, clihelp.T("config key not found: %s\n", "config kaliti topilmadi: %s\n"), key)
+		return 1
+	}
+	fmt.Println(v)
+	return 0
+}
+
+func configSet(key, value string) int {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("[config] load failed", "err", err)
+		return 1
+	}
+	if !setNavigateConfig(&cfg, key, value) {
+		fmt.Fprintf(os.Stderr, clihelp.T("config key not found or not settable: %s\n", "config kaliti topilmadi yoki o'rnatilmaydi: %s\n"), key)
+		return 1
+	}
+	b, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		slog.Error("[config] marshal failed", "err", err)
+		return 1
+	}
+	path := config.Path()
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		slog.Error("[config] write failed", "path", path, "err", err)
+		return 1
+	}
+	slog.Info("[config] written", "path", path)
+	return 0
+}
+
+// navigateConfig reads a dotted key from a Config struct.
+func navigateConfig(cfg config.Config, key string) (string, bool) {
+	parts := strings.Split(key, ".")
+	if len(parts) == 0 {
+		return "", false
+	}
+	switch parts[0] {
+	case "database":
+		if len(parts) == 1 {
+			b, _ := json.Marshal(cfg.Database)
+			return string(b), true
+		}
+		switch parts[1] {
+		case "dsn":
+			return cfg.Database.DSN, true
+		case "host":
+			return cfg.Database.Host, true
+		case "port":
+			return strconv.Itoa(cfg.Database.Port), true
+		case "user":
+			return cfg.Database.User, true
+		case "password":
+			if cfg.Database.Password != "" {
+				return "****", true
+			}
+			return "", true
+		case "dbname":
+			return cfg.Database.DBName, true
+		case "sslmode":
+			return cfg.Database.SSLMode, true
+		}
+	case "skill_dir":
+		return cfg.SkillDir, true
+	}
+	return "", false
+}
+
+// setNavigateConfig sets a dotted key on a Config struct.
+func setNavigateConfig(cfg *config.Config, key, value string) bool {
+	parts := strings.Split(key, ".")
+	if len(parts) == 0 {
+		return false
+	}
+	switch parts[0] {
+	case "database":
+		if len(parts) == 2 {
+			switch parts[1] {
+			case "dsn":
+				cfg.Database.DSN = value
+				return true
+			case "host":
+				cfg.Database.Host = value
+				return true
+			case "port":
+				n, err := strconv.Atoi(value)
+				if err != nil {
+					return false
+				}
+				cfg.Database.Port = n
+				return true
+			case "user":
+				cfg.Database.User = value
+				return true
+			case "password":
+				cfg.Database.Password = value
+				return true
+			case "dbname":
+				cfg.Database.DBName = value
+				return true
+			case "sslmode":
+				cfg.Database.SSLMode = value
+				return true
+			}
+		}
+	case "skill_dir":
+		cfg.SkillDir = value
+		return true
+	}
+	return false
+}
+
+// runSetup runs an interactive setup wizard.
+func runSetup(args []string) int {
+	fmt.Println(clihelp.T("=== ARTEX Setup Wizard ===", "=== ARTEX Sozlash Barchasi ==="))
+	fmt.Println()
+
+	// Check for existing config
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Warn("[setup] could not read existing config, starting fresh", "err", err)
+	}
+	// config.Load returns a zero Config when the file is missing; check the file
+	// directly to decide whether we're overwriting.
+	_, cfgStatErr := os.Stat(config.Path())
+	existing := cfgStatErr == nil
+
+	if existing {
+		fmt.Println(clihelp.T("An existing config.json was found.", "Mavjud config.json topildi."))
+		fmt.Println()
+	}
+
+	// Database DSN
+	fmt.Print(clihelp.T("PostgreSQL DSN (or leave blank for ARTEX_PG_DSN env): ", "PostgreSQL DSN (yoki bo'sh qoldiring, ARTEX_PG_DSN environ uchun): "))
+	dsn := readLine()
+	if dsn == "" {
+		dsn = os.Getenv("ARTEX_PG_DSN")
+	}
+	if dsn != "" {
+		cfg.Database.DSN = dsn
+	}
+
+	// Skill dir
+	fmt.Print(clihelp.T("Skill directory [./skills]: ", "Qobiliyat katalogi [./skills]: "))
+	skillDir := readLine()
+	if skillDir == "" {
+		skillDir = "./skills"
+	}
+	cfg.SkillDir = skillDir
+
+	// Write config
+	b, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		slog.Error("[setup] marshal failed", "err", err)
+		return 1
+	}
+	path := config.Path()
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		slog.Error("[setup] write failed", "path", path, "err", err)
+		return 1
+	}
+	fmt.Println()
+	fmt.Printf(clihelp.T("Config written to %s\n", "Config %s ga yozildi\n"), path)
+	fmt.Println(clihelp.T("Next: run 'artex server' to start the backend.", "Keyingi qadam: backendni ishga tushirish uchun 'artex server' ni ishga tushiring."))
+	return 0
+}
+
+// runDoctor diagnoses the ARTEX installation.
+func runDoctor(args []string) int {
+	fmt.Println(clihelp.T("=== ARTEX Doctor ===", "=== ARTEX Doktor ==="))
+	fmt.Println()
+
+	issues := 0
+
+	// Version
+	fmt.Printf("  %s %s (%s/%s, %s)\n",
+		clihelp.T("version:", "versiya:"), version, runtime.GOOS, runtime.GOARCH, runtime.Version())
+
+	// Config file
+	cfgPath := config.Path()
+	_, statErr := os.Stat(cfgPath)
+	if statErr != nil {
+		fmt.Printf("  %s: %s (%v)\n",
+			clihelp.T("config file", "config fayli"), cfgPath, clihelp.T("not found", "topilmadi"))
+		issues++
+	} else {
+		fmt.Printf("  %s: %s\n", clihelp.T("config file", "config fayli"), cfgPath)
+		cfg, err := config.Load()
+		if err != nil {
+			fmt.Printf("  %s: %v\n", clihelp.T("config parse", "config ni ajratib olish"), err)
+			issues++
+		} else {
+			fmt.Printf("    %s: %s\n", clihelp.T("skill_dir", "qobiliyat_katalogi"), cfg.SkillDir)
+			if cfg.Database.DSN != "" {
+				fmt.Printf("    %s: %s\n", clihelp.T("database.dsn", "baza_dsn"), config.Redact(cfg.Database.DSN))
+			} else if cfg.Database.Host != "" {
+				fmt.Printf("    %s: %s:%d/%s\n", clihelp.T("database", "baza"), cfg.Database.Host, cfg.Database.Port, cfg.Database.DBName)
+			}
+		}
+	}
+
+	// DSN
+	dsn, dsnSource, dsnErr := config.PostgresDSN()
+	if dsnErr != nil {
+		fmt.Printf("  %s: %v\n", clihelp.T("postgres DSN", "postgres DSN"), dsnErr)
+		issues++
+	} else {
+		fmt.Printf("  %s: %s (source: %s)\n", clihelp.T("postgres DSN", "postgres DSN"), config.Redact(dsn), dsnSource)
+	}
+
+	// Key dir
+	keyDir := config.KeyDir()
+	_, keyStatErr := os.Stat(keyDir)
+	if keyStatErr != nil {
+		fmt.Printf("  %s: %s (%v)\n", clihelp.T("key directory", "katalog kalitlari"), keyDir, keyStatErr)
+		issues++
+	} else {
+		fmt.Printf("  %s: %s\n", clihelp.T("key directory", "katalog kalitlari"), keyDir)
+	}
+
+	// CAPTCHA solver / TOTP auto-solve configuration for the shared browser.
+	if solver, err := captcha.NewFromEnv(); err != nil {
+		fmt.Printf("  %s: %v\n", clihelp.T("captcha solver", "captcha yechim"), err)
+		issues++
+	} else if solver != nil {
+		fmt.Printf("  %s: %s (auto-solve enabled)\n", clihelp.T("captcha solver", "captcha yechim"), os.Getenv("ARTEX_CAPTCHA_SOLVER"))
+	} else {
+		fmt.Printf("  %s: not configured (operator handoff)\n", clihelp.T("captcha solver", "captcha yechim"))
+	}
+	if _, err := totp.NewStore(totpSecretsPath()); err != nil {
+		fmt.Printf("  %s: %v\n", clihelp.T("TOTP secrets", "TOTP maxflorlar"), err)
+		issues++
+	} else {
+		fmt.Printf("  %s: %s\n", clihelp.T("TOTP secrets", "TOTP maxflorlar"), totpSecretsPath())
+	}
+
+	fmt.Println()
+	if issues > 0 {
+		fmt.Printf(clihelp.T("Found %d issue(s).\n", "%d ta muammo topildi.\n"), issues)
+		return 1
+	}
+	fmt.Println(clihelp.T("All checks passed.", "Barcha tekshiruvlar muvaffaqiyatli o'tdi."))
+	return 0
+}
+
+// runTools lists available agent tools.
+func runTools(args []string) int {
+	fmt.Println(clihelp.T("=== ARTEX Tools ===", "=== ARTEX Vositalar ==="))
+	fmt.Println()
+	fmt.Println(clihelp.T("The following tools are available to ARTEX agents:", "Quyidagi vositalar ARTEX agentlari uchun mavjud:"))
+	fmt.Println()
+	// Tool names are defined in agent/tools.go. We list the well-known ones.
+	tools := []struct {
+		name string
+		desc string
+	}{
+		{"bash", clihelp.T("Run shell commands (isolated)", "Shell buyruqlarini bajarish (izolyatsiyalangan)")},
+		{"web_search", clihelp.T("Search the web", "Veb qidiruv")},
+		{"http_request", clihelp.T("Make HTTP requests", "HTTP so'rovlar yuborish")},
+		{"file_read", clihelp.T("Read files", "Fayllarni o'qish")},
+		{"file_write", clihelp.T("Write files", "Fayllarni yozish")},
+		{"mcp_client", clihelp.T("Connect to MCP servers", "MCP serverlariga ulanish")},
+	}
+	for _, t := range tools {
+		fmt.Printf("  %-20s  %s\n", t.name, t.desc)
+	}
+	fmt.Println()
+	fmt.Println(clihelp.T("Use 'artex server' to start the backend with tool support.", "Vosita qo'llab-quvvatlash bilan backendni ishga tushirish uchun 'artex server' ni ishga tushiring."))
+	return 0
+}
+
+// readLine reads a single line from stdin.
+// totpSecretsPath returns the TOTP secrets file: ARTEX_TOTP_SECRETS or the
+// default data dir next to the config, matching newAutoSolveConfig's default.
+func totpSecretsPath() string {
+	if v := strings.TrimSpace(os.Getenv("ARTEX_TOTP_SECRETS")); v != "" {
+		return v
+	}
+	return filepath.Join(config.BaseDir(), "data", "totp-secrets.enc")
+}
+
+// runTotp manages the shared browser's TOTP secrets (RFC 6238) used for
+// automatic 2FA. Secrets are stored encrypted under the app key.
+func runTotp(args []string) int {
+	if len(args) == 0 {
+		fmt.Println(clihelp.T("Usage: artex totp <add|list|remove|code> [args]", "Foydalanish: artex totp <add|list|remove|code> [argumentlar]"))
+		return 2
+	}
+	store, err := totp.NewStore(totpSecretsPath())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "artex totp: %v\n", err)
+		return 1
+	}
+	switch args[0] {
+	case "add":
+		if len(args) < 3 {
+			fmt.Fprintln(os.Stderr, clihelp.T("Usage: artex totp add <host> <base32-secret> [issuer]", "Foydalanish: artex totp add <host> <base32-secret> [issuer]"))
+			return 2
+		}
+		issuer := ""
+		if len(args) > 3 {
+			issuer = args[3]
+		}
+		if err := store.Add(args[1], args[2], issuer); err != nil {
+			fmt.Fprintf(os.Stderr, "artex totp add: %v\n", err)
+			return 1
+		}
+		fmt.Printf("Added TOTP secret for %s.\n", args[1])
+		return 0
+	case "list":
+		entries := store.List()
+		if len(entries) == 0 {
+			fmt.Println("No TOTP secrets stored.")
+			return 0
+		}
+		show := false
+		for _, a := range args[1:] {
+			if a == "--show" {
+				show = true
+			}
+		}
+		hosts := make([]string, 0, len(entries))
+		for h := range entries {
+			hosts = append(hosts, h)
+		}
+		sort.Strings(hosts)
+		for _, h := range hosts {
+			e := entries[h]
+			secret := e.Secret
+			if !show {
+				if len(secret) > 8 {
+					secret = secret[:4] + "…" + secret[len(secret)-2:]
+				} else {
+					secret = "(hidden)"
+				}
+			}
+			issuer := e.Issuer
+			if issuer == "" {
+				issuer = "-"
+			}
+			fmt.Printf("  %-40s issuer=%-20s secret=%s\n", h, issuer, secret)
+		}
+		return 0
+	case "remove":
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, clihelp.T("Usage: artex totp remove <host>", "Foydalanish: artex totp remove <host>"))
+			return 2
+		}
+		if err := store.Remove(args[1]); err != nil {
+			fmt.Fprintf(os.Stderr, "artex totp remove: %v\n", err)
+			return 1
+		}
+		fmt.Printf("Removed TOTP secret for %s.\n", args[1])
+		return 0
+	case "code":
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, clihelp.T("Usage: artex totp code <host>", "Foydalanish: artex totp code <host>"))
+			return 2
+		}
+		code, _, ok, err := store.Code(args[1], time.Now())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "artex totp code: %v\n", err)
+			return 1
+		}
+		if !ok {
+			fmt.Fprintf(os.Stderr, "no TOTP secret for %s\n", args[1])
+			return 1
+		}
+		fmt.Println(code)
+		return 0
+	default:
+		fmt.Fprintf(os.Stderr, clihelp.T("unknown totp subcommand: %s\n", "nomalum totp buyrug'i: %s\n"), args[0])
+		return 2
+	}
+}
+
+func readLine() string {
+	var line string
+	fmt.Scanln(&line)
+	return strings.TrimSpace(line)
+}
+
+// i64s formats an int64 as a string.
+func i64s(v int64) string {
+	return strconv.FormatInt(v, 10)
 }
 
 // runRotateSecrets atomically re-encrypts database secrets from oldPath to
@@ -514,18 +966,91 @@ func runRotateSecrets(oldPath, newPath string) int {
 	return 0
 }
 
-// envDuration reads a Go duration environment variable (or integer seconds),
-// returning def when unset or invalid.
-func envDuration(name string, def time.Duration) time.Duration {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return def
+// runExportEgressGuardScope prints the egress-guard allowlist derived from the
+// operator-approved task scope. Nothing is written to out unless the whole
+// export succeeded, so a failed run cannot hand the caller a partial list.
+func runExportEgressGuardScope(tasksCSV string, out io.Writer) int {
+	var taskIDs []int64
+	for _, part := range strings.Split(tasksCSV, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || id <= 0 {
+			slog.Error("[egress-guard-export] invalid task id in -export-egress-guard-tasks", "value", part)
+			return 2
+		}
+		taskIDs = append(taskIDs, id)
 	}
-	if d, err := time.ParseDuration(raw); err == nil && d > 0 {
-		return d
+	if strings.TrimSpace(tasksCSV) != "" && len(taskIDs) == 0 {
+		slog.Error("[egress-guard-export] -export-egress-guard-tasks names no task")
+		return 2
 	}
-	if secs, err := strconv.Atoi(raw); err == nil && secs > 0 {
-		return time.Duration(secs) * time.Second
+	dsn, _, err := config.PostgresDSN()
+	if err != nil {
+		slog.Error("[egress-guard-export] database DSN unavailable", "err", err)
+		return 1
 	}
-	return def
+	pg, err := db.Open(dsn)
+	if err != nil {
+		slog.Error("[egress-guard-export] open database failed", "err", err)
+		return 1
+	}
+	defer pg.Close()
+
+	scope, err := server.ExportEgressGuardScope(pg, taskIDs)
+	if err != nil {
+		slog.Error("[egress-guard-export] export failed, nothing written", "err", err)
+		return 1
+	}
+	if err := scope.Render(out); err != nil {
+		slog.Error("[egress-guard-export] write failed", "err", err)
+		return 1
+	}
+	return 0
+}
+
+func main() {
+	// Started as the Bash shim or as an MCP drop command: drop the identity and exec
+	// the real program. It returns only for an ordinary start.
+	server.RunExecShimIfRequested(os.Args)
+	// Before any listener or child exists: keep the secrets out of /proc/<pid>/environ.
+	server.SealProcessEnv()
+
+	// No arguments: show banner + help, then start the server (backward compatible).
+	if len(os.Args) == 1 {
+		printHelp()
+		os.Exit(runServer(os.Args[1:]))
+	}
+
+	first := os.Args[1]
+	switch first {
+	case "--version", "-v":
+		fmt.Printf("artex %s\n", version)
+		if revision != "" {
+			fmt.Printf("revision: %s\n", revision)
+		}
+		os.Exit(0)
+	case "--help", "-h", "help":
+		printHelp()
+		os.Exit(0)
+	case "server":
+		os.Exit(runServer(os.Args[2:]))
+	case "model":
+		os.Exit(runModel(os.Args[2:]))
+	case "config":
+		os.Exit(runConfig(os.Args[2:]))
+	case "setup":
+		os.Exit(runSetup(os.Args[2:]))
+	case "doctor":
+		os.Exit(runDoctor(os.Args[2:]))
+	case "tools":
+		os.Exit(runTools(os.Args[2:]))
+	case "totp":
+		os.Exit(runTotp(os.Args[2:]))
+	default:
+		fmt.Fprintf(os.Stderr, clihelp.T("unknown command: %s\nRun 'artex --help' for usage.\n", "nomalum buyruq: %s\nFoydalanish uchun 'artex --help' ni bajaring.\n"), first)
+		os.Exit(2)
+	}
 }

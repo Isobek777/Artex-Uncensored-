@@ -39,7 +39,9 @@
     "test:query": "node --import ./scripts/register-alias.mjs --test src/lib/query/query.test.mjs"
   },
   "lint-staged": {
-    "*.{js,ts,jsx,tsx}": ["biome check --write --no-errors-on-unmatched"]
+    "*.{js,ts,jsx,tsx}": [
+      "biome check --write --no-errors-on-unmatched"
+    ]
   },
   "dependencies": {
     "@antv/g6": "^5.1.1",
@@ -69,6 +71,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.1",
+    "@next/bundle-analyzer": "^16.5.3",
     "@tailwindcss/postcss": "^4.3.2",
     "@types/node": "^22.20.0",
     "@types/react": "^19.2.17",

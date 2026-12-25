@@ -113,6 +113,15 @@ type Server struct {
 	// free slots off the same snapshot and over-promote past the limit.
 	concMu sync.Mutex
 
+	// retentionSweepMu serializes traffic retention sweeps so the hourly sweep
+	// and an on-demand prune never overlap. The hourly tick uses a try-lock so a
+	// long sweep is skipped (coalesced) instead of stacking behind itself; the
+	// on-demand prune blocks briefly and reports the result.
+	retentionSweepMu sync.Mutex
+	// lastRetentionSweep is the most recent sweep result (success, skip, or
+	// failure) surfaced by the retention stats endpoint.
+	lastRetentionSweep atomic.Pointer[retentionSweepResult]
+
 	readyPG readyCache
 
 	cfgMu     sync.Mutex
@@ -325,6 +334,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 				Priv:                s.execPriv,
 				Headed:              s.sharedBrowserHeaded,
 				OperatorLockTimeout: s.sharedBrowserLockTimeout,
+				AutoSolve:           newAutoSolveConfig(m.dir),
 			})
 		}
 		wireAgentAugment(m.pg, s.skillDir, s.hostTools, s.execPriv, s.browser) // wire visible skills/MCP + traffic/orchestration host tools into the agent toolset
@@ -973,6 +983,8 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "DELETE /api/tasks/{id}/timeout", perm.Authenticated, s.clearTaskTimeoutHandler)
 	s.handle(mux, "PUT /api/tasks/{id}/llm", perm.Authenticated, s.updateTaskLLMProfiles)
 	s.handle(mux, "GET /api/tasks/{id}/llm/resolution", perm.Authenticated, s.taskLLMResolutionHandler)
+	s.handle(mux, "GET /api/tasks/{id}/budget", perm.Authenticated, s.taskBudgetHandler)
+	s.handle(mux, "GET /api/tasks/{id}/llm/usage", perm.Authenticated, s.pgTaskLLMSpend)
 	s.handle(mux, "POST /api/tasks/{id}/intents/{iid}/control", perm.Authenticated, s.controlIntent)
 	s.handle(mux, "POST /api/tasks/{id}/intents/{iid}/messages", perm.Authenticated, s.sendWorkerMessage)
 	s.handle(mux, "POST /api/tasks/{id}/intents/{iid}/rerun", perm.Authenticated, s.rerunIntent)    // rerun one blocked/exhausted/stopped intent
@@ -1037,6 +1049,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "DELETE /api/traffic/hosts", perm.Authenticated, s.deleteTrafficHosts)
 	s.handle(mux, "DELETE /api/traffic/all", perm.Authenticated, s.deleteAllTraffic)
 	s.handle(mux, "POST /api/traffic/retention/run", perm.Authenticated, s.pruneTrafficRetention)
+	s.handle(mux, "GET /api/traffic/retention/stats", perm.Authenticated, s.trafficRetentionStats)
 	s.handle(mux, "GET /api/traffic/exchange", perm.Authenticated, s.getTrafficExchange)
 	s.handle(mux, "GET /api/traffic/stream", perm.Authenticated, s.getTrafficStream)
 	s.handle(mux, "GET /api/traffic/blob", perm.Authenticated, s.getTrafficBlob)

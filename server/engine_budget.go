@@ -116,3 +116,20 @@ func budgetIntent(ctx context.Context, l *agent.BudgetLedger) (context.Context, 
 	m := l.StartIntent()
 	return llmrec.WithUsageSink(agent.WithIntentMeter(ctx, m), m.Record), m
 }
+
+// budgetState returns the task's budget state without creating a ledger if one
+// does not yet exist. The bool is false when no budget is configured for this
+// task (nil ledger, or no budget env vars). Read-only: safe to call from an
+// API handler without side effects.
+func (e *Engine) budgetState(taskID string) (*agent.BudgetState, bool) {
+	v, ok := e.budgets.Load(taskID)
+	if !ok {
+		return nil, false
+	}
+	l := v.(*agent.BudgetLedger)
+	if l == nil {
+		return nil, false
+	}
+	st := l.State()
+	return &st, true
+}

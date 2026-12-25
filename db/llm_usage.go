@@ -52,6 +52,125 @@ WHERE task_id=$1 AND worker IN ('planner', 'worker', 'judge', 'compactor')`, tas
 	return tokens, turns, err
 }
 
+// LLMSpendBucket is one metering dimension (worker or model) of a task's
+// spend, from the always-on llm_usage ledger.
+type LLMSpendBucket struct {
+	Key              string   `json:"key"` // worker name or model
+	Calls            int64    `json:"calls"`
+	InputTokens      int64    `json:"input_tokens"`
+	OutputTokens     int64    `json:"output_tokens"`
+	CacheReadTokens  int64    `json:"cache_read_tokens"`
+	CacheWriteTokens int64    `json:"cache_write_tokens"`
+	Tokens           int64    `json:"tokens"`   // input + output
+	CostEUR          *float64 `json:"cost_eur"` // EUR; nil when no priced profile covers these calls
+}
+
+// LLMSpendDetail is one task's LLM metering total, sourced from the always-on
+// llm_usage ledger so it survives restarts and matches the ledger exactly.
+// Every row for the task counts (planner, worker, judge, compactor, main-agent
+// chat, goals; success or error). That differs from TaskLLMSpend, which counts
+// only planner/worker/judge/compactor rows — those feed the task turn cap and
+// deliberately exclude chat so a restart never tightens it.
+// CostEUR is set only when at least one call carried a priced profile; it is
+// an estimate from stored per-profile EUR-per-1M prices, not an invoice.
+type LLMSpendDetail struct {
+	TaskID           string           `json:"task_id"`
+	Calls            int64            `json:"calls"`
+	InputTokens      int64            `json:"input_tokens"`
+	OutputTokens     int64            `json:"output_tokens"`
+	CacheReadTokens  int64            `json:"cache_read_tokens"`
+	CacheWriteTokens int64            `json:"cache_write_tokens"`
+	Tokens           int64            `json:"tokens"`
+	Turns            int64            `json:"turns"` // task-ledger turns (planner/worker/judge/compactor rows)
+	ByWorker         []LLMSpendBucket `json:"by_worker"`
+	ByModel          []LLMSpendBucket `json:"by_model"`
+	CostEUR          *float64         `json:"cost_eur"`
+	Priced           bool             `json:"priced"`
+}
+
+// spendColumns is the shared SELECT for task spend aggregates: totals plus the
+// EUR cost expression joined against stored per-profile prices.
+const spendColumns = `
+SELECT COUNT(*), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0),
+       COALESCE(SUM(cache_read),0), COALESCE(SUM(cache_write),0),
+       COALESCE(SUM(input_tokens)+SUM(output_tokens),0),
+       COALESCE(SUM(
+         GREATEST(input_tokens::bigint - cache_read - cache_write, 0)::numeric/1e6*COALESCE(price_input_per_m,0)
+         + output_tokens::numeric/1e6*COALESCE(price_output_per_m,0)
+         + cache_read::numeric/1e6*COALESCE(price_cache_read_per_m,0)
+         + cache_write::numeric/1e6*COALESCE(price_cache_write_per_m,0)
+       ), 0)::float8,
+       COUNT(*) FILTER (WHERE worker IN ('planner','worker','judge','compactor')),
+       MAX(CASE WHEN p.name IS NOT NULL THEN 1 ELSE 0 END)
+FROM llm_usage u LEFT JOIN llm_profiles p ON p.name = u.profile_name`
+
+// TaskLLMSpendDetail returns one task's metering total with per-worker and
+// per-model breakdowns and an estimated EUR cost. See LLMSpendDetail.
+func (d *DB) TaskLLMSpendDetail(taskID string) (*LLMSpendDetail, error) {
+	if d == nil || taskID == "" {
+		return nil, nil
+	}
+	out := &LLMSpendDetail{TaskID: taskID}
+	var priced int64
+	err := d.QueryRow(spendColumns+` WHERE u.task_id=$1`, taskID).Scan(
+		&out.Calls, &out.InputTokens, &out.OutputTokens, &out.CacheReadTokens,
+		&out.CacheWriteTokens, &out.Tokens, &out.CostEUR, &out.Turns, &priced)
+	if err != nil {
+		return nil, err
+	}
+	out.Priced = priced == 1
+	if !out.Priced || out.Calls == 0 {
+		out.CostEUR = nil
+	}
+	out.ByWorker, err = spendBy(d, `u.worker`, taskID, out.Priced)
+	if err != nil {
+		return nil, err
+	}
+	out.ByModel, err = spendBy(d, `COALESCE(NULLIF(u.model,''),'(unknown)')`, taskID, out.Priced)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func spendBy(d *DB, keyExpr string, taskID string, priced bool) ([]LLMSpendBucket, error) {
+	scan := func(rows *sql.Rows) (LLMSpendBucket, error) {
+		var b LLMSpendBucket
+		var priced int64
+		err := rows.Scan(&b.Key, &b.Calls, &b.InputTokens, &b.OutputTokens, &b.CacheReadTokens,
+			&b.CacheWriteTokens, &b.Tokens, &b.CostEUR, &priced)
+		if err != nil {
+			return b, err
+		}
+		if priced == 0 || b.Calls == 0 {
+			b.CostEUR = nil
+		}
+		return b, nil
+	}
+	q := spendColumns + `
+WHERE u.task_id=$1
+GROUP BY ` + keyExpr + `
+ORDER BY tokens DESC, key`
+	rows, err := d.Query(q, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []LLMSpendBucket
+	for rows.Next() {
+		b, err := scan(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // InsertLLMUsage appends one metering row. Best-effort: callers log and continue on
 // error (a lost metering row must never break the LLM call).
 func (d *DB) InsertLLMUsage(u *LLMUsage) error {
